@@ -1,6 +1,6 @@
 ---
 name: code-documentation
-description: Use when writing, revising, or assessing in-code documentation and comments, including API contracts, docblocks, docstrings, and failure behavior. Focus on verified guarantees, caller expectations, and non-obvious reasons—not behavior changes or external documentation.
+description: Use when writing, revising, or assessing in-code documentation and comments, including API contracts, doc comments, docstrings, and failure behavior. Focus on verified guarantees, caller expectations, and non-obvious reasons—not behavior changes or external documentation.
 ---
 
 # Code Documentation
@@ -68,7 +68,7 @@ At each meaningful in-scope entry point, state its purpose rather than paraphras
 - obligations before or after the call
 - relevant side effects, ownership, lifetime, units, and failures
 
-Do not turn these categories into required headings or fill every category in each docblock. A simple method may need only one sentence.
+Do not turn these categories into required headings or fill every category in each doc comment. A simple function may need only one sentence.
 
 Give starting, retrying, canceling, and recovering their own expectations rather than copying shared text. A delegating entry point still owns a caller-facing purpose. Public visibility alone does not make a constructor or trivial accessor worth documenting.
 
@@ -80,21 +80,19 @@ Use a short workflow list only when it explains meaningful domain stages more cl
 
 For example, if verified by the implementation:
 
-```php
-/**
- * Collect a full or partial payment, at checkout or without the customer present.
- *
- * - Continue a saved payment attempt before accepting new payment choices.
- * - Start a new attempt only if money is owed and none is already open.
- * - Mark the order paid only when nothing is owed and no result is pending.
- *
- * A successful payment does not mean the whole order is paid.
- */
+```text
+Collect a full or partial payment, at checkout or without the customer present.
+
+- Continue a saved payment attempt before accepting new payment choices.
+- Start a new attempt only if money is owed and none is already open.
+- Mark the order paid only when nothing is owed and no result is pending.
+
+A successful payment does not mean the whole order is paid.
 ```
 
 Do not turn a workflow into “load the order, call the resolver, return the result.” Keep branch details and local safety reasons beside the code.
 
-Default to no private-method docblock. Add one for a non-obvious assumption, recovery role, compatibility constraint, or lock or reservation required from the caller. State the assumption and why it matters, not the algorithm. Comment on a delegation choice only when its reason is not apparent; do not narrate every branch or obvious guard.
+Default to no doc comment on a private function or method. Add one for a non-obvious assumption, recovery role, compatibility constraint, or lock or reservation required from the caller. State the assumption and why it matters, not the algorithm. Comment on a delegation choice only when its reason is not apparent; do not narrate every branch or obvious guard.
 
 Instead of “Set the release flag to false,” explain the reason:
 
@@ -109,15 +107,15 @@ Copy the reasoning style, not an unverified guarantee.
 
 Trace catches, conversions, rethrows, and returned failures before documenting them. A dependency exception may never reach the entry point's caller; a decline returned as data is not a thrown exception.
 
-For each important failure, state its type or result, the triggering condition, and any state left behind or required next action. Use a stable error family when several failures require the same response. Name a subtype separately when treating it as an ordinary failure would be unsafe or misleading:
+For each important failure, state its type or result, the triggering condition, and any state left behind or required next action. Use a stable error family when several failures require the same response. Name a subtype separately when treating it as an ordinary failure would be unsafe or misleading. This example uses plain text; write entries in the project's own syntax, such as `@throws`, `Raises:`, or `# Errors`:
 
-```php
- * @throws PaymentException when the request, saved attempt, or provider cannot complete the payment
- * @throws PaymentOutcomeUnknownException when a provider request may have taken effect; do not assume payment failed
- * @throws InsufficientCreditBalanceException when the customer has less credit than the payment needs
+```text
+PaymentError: the request, saved attempt, or provider cannot complete the payment.
+PaymentOutcomeUnknown: a provider request may have taken effect; do not assume payment failed.
+InsufficientCreditBalance: the customer has less credit than the payment needs.
 ```
 
-An uncertain outcome can warrant a separate entry even when its type belongs to the broader family. Verify inheritance; do not group unrelated classes under a parent they do not share.
+An uncertain outcome can warrant a separate entry even when its type belongs to the broader family. Verify the error hierarchy; do not group unrelated errors under a family they do not share.
 
 There is no fixed exception-count limit. Preserve distinctions that require different caller actions or are required by the project. Usually omit incidental database, filesystem, framework, and programming errors unless they form part of the API contract. Do not add catch-all entries merely because anything could fail.
 
@@ -149,6 +147,8 @@ Verify resolution and syntax for the actual tool: PHPDoc `{@see ...}`, Javadoc l
 Assume readers know the language, not this code's design. Use direct actors and actions, short sentences, and common words. Avoid both abstract wording and conversational simplification. Prefer “Check whether the provider charged the customer” over “Resolve the unsettled provider outcome.”
 
 Keep precise terms, identifiers, statuses, units, and error names. Explain consequences when useful rather than replacing terms with vague substitutes. Pending is not failed; a saved attempt need not be an exact copy of the original request. Preserve conditions such as an idempotency key's time limit.
+
+When behavior changes, rewrite the existing doc comment to cover the new case instead of appending a sentence or paragraph. Re-read the whole comment as it now stands and cut what the signature, the failure entries, a related function's docs, or another paragraph already says. A doc comment that grows with every change usually lists cases the code already shows.
 
 Avoid empty introductions, unsupported praise such as “safe” or “thread-safe,” change-history notes, and speculation about future features. Put warnings before background detail. Ask of each sentence: **What would the reader misunderstand or do wrong without this?** Cut it if nothing; rewrite it if shorter wording changes the claim or obscures who does what.
 

@@ -8,5 +8,6 @@
   },
   "quietStartup": true,
   "enableInstallTelemetry": false,
-  "enableSkillCommands": true
+  "enableSkillCommands": true,
+  "defaultTools": ["+codemode"]
 }

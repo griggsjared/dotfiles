@@ -10,41 +10,34 @@ alias php='valet php'
 alias composer='valet composer'
 
 # Cached artisan completions (overrides stock _artisan from zsh-completions)
-# Auto-refreshes every 10 completions per project
-_artisan_get_command_list () {
-    local cache_dir="/tmp/artisan_completions"
-    local cache_key=$(echo "$PWD" | md5)
-    local cache_file="$cache_dir/$cache_key"
-    local hits_file="$cache_file.hits"
-    local max_hits=10
-
-    [[ -d "$cache_dir" ]] || mkdir -p "$cache_dir"
-
-    local hits=0
-    [[ -f "$hits_file" ]] && hits=$(<"$hits_file")
-
-    if [[ ! -f "$cache_file" ]] || (( hits >= max_hits )); then
-        php artisan --no-ansi 2>/dev/null | \
-            sed "1,/Available commands/d" | \
-            awk '/ [a-z]+/ { print $1 }' | \
-            sed -E 's/^[ ]+//g' | \
-            sed -E 's/[:]+/\\:/g' | \
-            sed -E 's/[ ]{2,}/\:/g' > "$cache_file"
-        echo 0 > "$hits_file"
-    else
-        echo $(( hits + 1 )) > "$hits_file"
-    fi
-
-    cat "$cache_file"
-}
-
+# Rebuilt only when composer.lock, console routes or commands change, or after a day,
+# because booting artisan (through valet) is what makes completion lag
 _artisan () {
-    if [ -f artisan ]; then
-        local -a commands
-        IFS=$'\n'
-        commands=(`_artisan_get_command_list`)
-        _describe 'commands' commands
+    [[ -f artisan ]] || return
+
+    local cache_dir="/tmp/artisan_completions"
+    local cache_file="$cache_dir/${PWD//\//%}"
+    local stale=0 f
+    local -a fresh=($cache_file(Nm-1))
+
+    if (( ! $#fresh )); then
+        stale=1
+    else
+        for f in composer.lock(N) routes/console.php(N) app/Console/Commands/**/*.php(N); do
+            [[ $f -nt $cache_file ]] && { stale=1; break }
+        done
     fi
+
+    if (( stale )); then
+        [[ -d "$cache_dir" ]] || mkdir -p "$cache_dir"
+        php artisan list --raw --no-ansi 2>/dev/null | \
+            awk '{ name = $1; gsub(/:/, "\\:", name); sub(/^[^ ]+ */, ""); print ($0 == "" ? name : name ":" $0) }' \
+            > "$cache_file"
+    fi
+
+    local -a commands
+    commands=("${(@f)$(<$cache_file)}")
+    _describe 'commands' commands
 }
 
 compdef _artisan php artisan

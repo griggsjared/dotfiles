@@ -53,6 +53,7 @@ local registry = {
 		parsers = { "svelte" },
 		lsp = { "svelte", "vtsls", "tailwindcss", "eslint", "oxlint" },
 	},
+	swift = { parsers = { "swift" }, lsp = { "sourcekit" } },
 	templ = { parsers = { "templ" }, lsp = { "templ", "html", "tailwindcss" } },
 	typescript = {
 		parsers = { "typescript" },

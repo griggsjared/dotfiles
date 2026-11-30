@@ -1,6 +1,6 @@
 ---@class FtSpec
 ---@field parsers? string[] Treesitter parsers to ensure installed
----@field lsp? string[] LSP servers to enable for this buffer
+---@field lsp? string[] LSP servers to enable for the session
 ---@field commentstring? string Buffer commentstring (used by built-in gc)
 ---@field bo? table<string, any> Buffer-local options
 ---@field wo? table<string, any> Window-local options
@@ -21,12 +21,12 @@ local registry = {
 	html = { parsers = { "html" }, lsp = { "html", "tailwindcss", "cssls" } },
 	javascript = {
 		parsers = { "javascript" },
-		lsp = { "tsc", "vtsls", "tailwindcss", "eslint" },
+		lsp = { "tsc", "vtsls", "tailwindcss", "eslint", "oxlint" },
 		commentstring = "//%s",
 	},
 	javascriptreact = {
 		parsers = { "jsx" },
-		lsp = { "tsc", "vtsls", "tailwindcss", "eslint" },
+		lsp = { "tsc", "vtsls", "tailwindcss", "eslint", "oxlint" },
 		commentstring = "{/*%s*/}",
 	},
 	json = { parsers = { "json" }, lsp = { "jsonls" } },
@@ -49,19 +49,22 @@ local registry = {
 	},
 	rust = { parsers = { "rust" }, lsp = { "rust_analyzer" } },
 	sh = { parsers = { "bash" } },
-	svelte = { parsers = { "svelte" }, lsp = { "svelte", "vtsls", "tailwindcss", "eslint" } },
+	svelte = {
+		parsers = { "svelte" },
+		lsp = { "svelte", "vtsls", "tailwindcss", "eslint", "oxlint" },
+	},
 	templ = { parsers = { "templ" }, lsp = { "templ", "html", "tailwindcss" } },
 	typescript = {
 		parsers = { "typescript" },
-		lsp = { "tsc", "vtsls", "tailwindcss", "eslint" },
+		lsp = { "tsc", "vtsls", "tailwindcss", "eslint", "oxlint" },
 		commentstring = "//%s",
 	},
 	typescriptreact = {
 		parsers = { "tsx" },
-		lsp = { "tsc", "vtsls", "tailwindcss", "eslint" },
+		lsp = { "tsc", "vtsls", "tailwindcss", "eslint", "oxlint" },
 		commentstring = "{/*%s*/}",
 	},
-	vue = { parsers = { "vue" }, lsp = { "vtsls", "vue_ls", "tailwindcss", "eslint" } },
+	vue = { parsers = { "vue" }, lsp = { "vtsls", "vue_ls", "tailwindcss", "eslint", "oxlint" } },
 	zig = { parsers = { "zig" }, lsp = { "zls" } },
 }
 

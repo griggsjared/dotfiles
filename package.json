@@ -12,6 +12,8 @@
     "blade-formatter": "latest",
     "eslint_d": "latest",
     "intelephense": "latest",
+    "oxfmt": "latest",
+    "oxlint": "latest",
     "svelte-language-server": "latest",
     "vscode-langservers-extracted": "latest"
   }

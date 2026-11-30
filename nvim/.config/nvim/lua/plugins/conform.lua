@@ -12,16 +12,26 @@ return {
 	},
 	config = function()
 		local util = require("conform.util")
+		-- Built-in markers include vite.config.*, which most Vite projects have without oxfmt.
+		local oxfmt_root = util.root_file({ ".oxfmtrc.json", ".oxfmtrc.jsonc", "oxfmt.config.ts" })
+
+		-- oxfmt replaces prettier and eslint_d where configured; oxlint LSP code actions fix lint.
+		local function without_oxfmt(self, ctx)
+			return oxfmt_root(self, ctx) == nil
+		end
+
 		require("conform").setup({
 			formatters_by_ft = {
 				lua = { "stylua" },
-				svelte = { "prettier", "eslint_d" },
-				javascript = { "prettier", "eslint_d" },
-				typescript = { "prettier", "eslint_d" },
-				javascriptreact = { "prettier", "eslint_d" },
-				typescriptreact = { "prettier", "eslint_d" },
-				vue = { "prettier", "eslint_d" },
-				css = { "prettier" },
+				svelte = { "oxfmt", "prettier", "eslint_d" },
+				javascript = { "oxfmt", "prettier", "eslint_d" },
+				typescript = { "oxfmt", "prettier", "eslint_d" },
+				javascriptreact = { "oxfmt", "prettier", "eslint_d" },
+				typescriptreact = { "oxfmt", "prettier", "eslint_d" },
+				vue = { "oxfmt", "prettier", "eslint_d" },
+				css = { "oxfmt", "prettier" },
+				json = { "oxfmt" },
+				jsonc = { "oxfmt" },
 				blade = { "blade-formatter" },
 				php = { "pint", "php_cs_fixer", stop_after_first = true },
 				python = { "ruff_format" },
@@ -64,6 +74,15 @@ return {
 								> 0
 					end,
 				},
+				oxfmt = {
+					inherit = true,
+					cwd = oxfmt_root,
+					require_cwd = true,
+				},
+				eslint_d = {
+					inherit = true,
+					condition = without_oxfmt,
+				},
 				prettier = {
 					cwd = util.root_file({
 						".prettierrc",
@@ -75,6 +94,7 @@ return {
 						"prettier.config.js",
 					}),
 					require_cwd = true,
+					condition = without_oxfmt,
 				},
 			},
 		})

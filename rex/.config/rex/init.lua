@@ -250,7 +250,7 @@ rex.action({
 rex.action({
 	name = "apply_settings",
 	title = "Apply My Settings",
-	description = "Applies my font, spacing, theme, cursor trail and interface layout preferences.",
+	description = "Applies my font, spacing, theme, cursor trail, pane, animation and notification preferences.",
 	run = function()
 		-- Shared with Ghostty; needs the ghostty package stowed.
 		local theme = home .. "/.config/ghostty/themes/rpg"
@@ -273,5 +273,27 @@ rex.action({
 		rex.client.queue("client.setting.interface.panes.density", { value = "comfortable" })
 		rex.client.queue("client.setting.interface.tab_behavior.fill", { value = false })
 		rex.client.queue("client.setting.interface.tabs.count", { value = 0 })
+		rex.client.queue("client.setting.interface.tabs.shell_icon_theme", { value = "theme" })
+		rex.client.queue("client.setting.interface.app_icon.show_app_icon", { value = "dock_only" })
+		rex.client.queue("client.setting.interface.animation.style", { value = "snappy" })
+		rex.client.queue("client.setting.interface.splits_focus.autobalance", { value = true })
+		rex.client.queue("client.setting.interface.pane_padding.program_background", { value = true })
+		rex.client.queue("client.setting.interface.active_panes.active_border", { value = false })
+		rex.client.queue("client.setting.interface.active_panes.active_border_color", { value = "red" })
+		rex.client.queue("client.setting.interface.active_panes.active_border_opacity", { value = 100 })
+		rex.client.queue(
+			"client.setting.interface.active_panes.active_border_animation",
+			{ value = "move" }
+		)
+		rex.client.queue("client.setting.interface.inactive_panes.content_opacity", { value = 80 })
+		rex.client.queue("client.setting.interface.inactive_panes.surface_opacity", { value = 80 })
+		rex.client.queue("client.setting.terminal.advanced_fonts.smoothing", { value = false })
+		rex.client.queue("client.setting.notifications.activity.status_done", {
+			dock_badge = true,
+			notifications = true,
+			sound = true,
+			sound_name = "ready",
+			tabs = true,
+		})
 	end,
 })

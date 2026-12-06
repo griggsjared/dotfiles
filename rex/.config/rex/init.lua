@@ -101,6 +101,61 @@ local function tm_entries()
 	return sessions, smart
 end
 
+-- Higher rank means the session needs you sooner; idle records are not worth showing.
+-- Pickers only accept a fixed set of icon names, so the symbol goes in the text.
+local STATE_RANK = { blocked = 4, error = 3, working = 2, done = 1 }
+local STATE_SYMBOL = { blocked = "🔔", error = "❌", working = "⏳", done = "✅" }
+
+-- Done and error results count as seen once you switch to the session from here, so
+-- they stop showing until the program reports again. Rex does not share the seen state
+-- of its own tab indicators, and this resets when the config reloads.
+local seen = {}
+
+local function session_records(session_id)
+	rex.call("session.attach", { session_id = session_id })
+	local view = rex.call("session.view", { session_id = session_id })
+	local found = {}
+	for _, window in ipairs((view and view.windows) or {}) do
+		for _, layer in ipairs(window.layers or {}) do
+			for _, block in ipairs(layer.blocks or {}) do
+				local reply = rex.call("com.superlogical.terminal.program_status", {
+					session_id = session_id,
+					block_id = block.block_id,
+				})
+				for _, record in ipairs((reply and reply.records) or {}) do
+					table.insert(found, {
+						key = block.block_id .. "/" .. (record.id or ""),
+						record = record,
+					})
+				end
+			end
+		end
+	end
+	return found
+end
+
+local function mark_seen(session_id)
+	for _, item in ipairs(session_records(session_id)) do
+		if item.record.state == "done" or item.record.state == "error" then
+			seen[item.key] = item.record.updated_at
+		end
+	end
+end
+
+-- The most urgent unseen status any program in the session reports, such as "✅ pi".
+local function program_status(session_id)
+	local best, best_rank = nil, 0
+	for _, item in ipairs(session_records(session_id)) do
+		local rank = STATE_RANK[item.record.state] or 0
+		if rank > best_rank and seen[item.key] ~= item.record.updated_at then
+			best, best_rank = item.record, rank
+		end
+	end
+	if best then
+		return STATE_SYMBOL[best.state] .. (best.effective_app and (" " .. best.effective_app) or "")
+	end
+end
+
 rex.action({
 	name = "pick_session",
 	title = "Pick a Session…",
@@ -122,7 +177,7 @@ rex.action({
 				id = id,
 				title = label,
 				subtitle = (host and (host .. "  ") or "") .. (dir or "") .. (extra or ""),
-				detail = session_id and "running" or nil,
+				detail = session_id and not host and program_status(session_id) or nil,
 				running = session_id ~= nil,
 				index = #candidates + 1,
 			})
@@ -206,6 +261,7 @@ rex.action({
 			target = created and created.session_id
 		end
 		if target then
+			mark_seen(target)
 			rex.client.queue("session.select", { session_id = target })
 		end
 	end,
@@ -241,6 +297,7 @@ rex.action({
 			target = created and created.session_id
 		end
 		if target then
+			mark_seen(target)
 			rex.client.queue("session.select", { session_id = target })
 		end
 	end,

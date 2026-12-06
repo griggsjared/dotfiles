@@ -15,7 +15,7 @@ if not (found and found.code == 0) then
 		"sh",
 		"-c",
 		string.format(
-			"until env -u REX_BLOCK -u REX_SESSION -u REX_CLIENT %q do --autostart=false %q --all >/dev/null 2>&1; do sleep 2; done",
+			'cli=%q; [ -x "$cli" ] || cli=rex; until env -u REX_BLOCK -u REX_SESSION -u REX_CLIENT "$cli" do --autostart=false %q --all >/dev/null 2>&1; do sleep 2; done',
 			cli,
 			watcher
 		),

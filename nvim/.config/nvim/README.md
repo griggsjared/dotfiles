@@ -5,7 +5,7 @@ Managed by [lazy.nvim](https://github.com/folke/lazy.nvim).
 ## Layout
 
 - `init.lua` — lazy.nvim bootstrap only
-- `lua/config/` — `options`, `keymaps`, `autocmds`, `ft` (filetype registry), `npm` (global package path helper)
+- `lua/config/` — `options`, `keymaps`, `autocmds`, `ft` (filetype registry), `npm` (global package path helper), `program_status` (OSC 7501 relay for terminal buffers)
 - `lua/plugins/` — one lazy.nvim spec per file
 - `lua/lualine/` — custom lualine components
 - `lsp/` — `vim.lsp.config` server configs (0.11+)

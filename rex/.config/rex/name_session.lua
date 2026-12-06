@@ -1,10 +1,10 @@
 -- Renames the session the Rex app creates for itself, such as quiet-meadow, to
--- the name of your home directory. Renames only sessions whose shell starts in
+-- "home". Renames only sessions whose shell starts in
 -- the home directory and that still carry a server-picked name. init.lua starts
 -- this as `rex do <this file> --all`.
 
 local home = os.getenv("HOME")
-local label = home and home:match("([^/]+)$") or "home"
+local label = "home"
 
 local function sessions()
 	local ok, res = pcall(rex.call, "session.list", {})

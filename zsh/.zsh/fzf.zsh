@@ -1,7 +1,7 @@
 # FZF configuration and related functions
 
 # Source fzf
-source <(fzf --zsh)
+command -v fzf &>/dev/null && source <(fzf --zsh)
 
 # FZF color scheme using terminal ANSI colors
 export FZF_DEFAULT_OPTS="

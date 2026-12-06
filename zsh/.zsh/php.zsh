@@ -6,8 +6,10 @@ if [ -d $HOME/.composer/vendor/bin ]; then
 fi
 
 # Valet aliases
-alias php='valet php'
-alias composer='valet composer'
+if [[ "$OSTYPE" == darwin* ]]; then
+  alias php='valet php'
+  alias composer='valet composer'
+fi
 
 # Cached artisan completions (overrides stock _artisan from zsh-completions)
 # Rebuilt only when composer.lock, console routes or commands change, or after a day,

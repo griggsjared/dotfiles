@@ -7,15 +7,15 @@ export XDG_CONFIG_HOME="$HOME/.config"
 if type brew &>/dev/null; then
     FPATH=$(brew --prefix)/share/zsh-completions:$FPATH
 
-    setopt completealiases
-    
     # Fix homebrew share permissions to prevent "insecure directories" warning
     # Homebrew sometimes sets group write (775) which ZSH considers insecure
-    [[ -d /opt/homebrew/share ]] && chmod 755 /opt/homebrew/share 2>/dev/null
-    
-    autoload -Uz compinit
-    compinit
+    [[ -d "$HOMEBREW_PREFIX/share" ]] && chmod 755 "$HOMEBREW_PREFIX/share" 2>/dev/null
 fi
+
+setopt completealiases
+
+autoload -Uz compinit
+compinit
 
 # NVM bash completion
 [ -s "/opt/homebrew/opt/nvm/etc/bash_completion.d/nvm" ] && \. "/opt/homebrew/opt/nvm/etc/bash_completion.d/nvm"
@@ -25,13 +25,20 @@ fi
 # Autosuggestions
 ZSH_AUTOSUGGEST_USE_ASYNC=1
 ZSH_AUTOSUGGEST_BUFFER_MAX_SIZE=20
-source /opt/homebrew/share/zsh-autosuggestions/zsh-autosuggestions.zsh || true
 
 # Autocomplete
 zstyle ':autocomplete:*' min-input 2
 zstyle ':autocomplete:*' delay 0.1
 zstyle ':autocomplete:*' max-lines 10
-source /opt/homebrew/share/zsh-autocomplete/zsh-autocomplete.plugin.zsh || true
 
-# Syntax highlighting
-source /opt/homebrew/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh || true
+# Each plugin loads from the first of Homebrew, apt (/usr/share) or a manual
+# clone in ~/.local/share that has it. Syntax highlighting must load last.
+for plugin in \
+    zsh-autosuggestions/zsh-autosuggestions.zsh \
+    zsh-autocomplete/zsh-autocomplete.plugin.zsh \
+    zsh-syntax-highlighting/zsh-syntax-highlighting.zsh; do
+    for dir in ${HOMEBREW_PREFIX:+$HOMEBREW_PREFIX/share} /usr/share "$HOME/.local/share"; do
+        [[ -f "$dir/$plugin" ]] && { source "$dir/$plugin"; break }
+    done
+done
+unset plugin dir

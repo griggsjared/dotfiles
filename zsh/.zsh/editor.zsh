@@ -2,7 +2,7 @@
 
 # Aliases
 alias v='nvim'
-alias cat='bat -pp'
+command -v bat &>/dev/null && alias cat='bat -pp'
 
 # Environment variables
 export EDITOR=nvim

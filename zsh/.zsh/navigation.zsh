@@ -1,7 +1,7 @@
 # File and directory navigation
 
 # Aliases
-alias ls='eza -A --icons --group-directories-first --git'
+command -v eza &>/dev/null && alias ls='eza -A --icons --group-directories-first --git'
 
 # Kill process listening on a port
 kport() {

@@ -159,12 +159,14 @@ end
 rex.action({
 	name = "pick_session",
 	title = "Pick a Session…",
-	description = "Lists the sessions in ~/.config/tm/config.yaml, the directories under its smart directories, every running session, and the sessions on the other hosts in this file.",
+	description = "Lists the sessions in ~/.config/tm/config.yaml, the directories under its smart directories, every running session, and the sessions on the other hosts in this file. A name that matches no row starts a new session in your home directory.",
 	run = function()
 		local sessions, smart = tm_entries()
 		local entries, candidates = {}, {}
 
-		local function add(label, dir, extra, host, session_id)
+		local home_label = (home:match("([^/]+)$") or "home"):lower()
+
+		local function add(label, dir, extra, host, session_id, icon)
 			if not label or label == "" then
 				return
 			end
@@ -175,8 +177,9 @@ rex.action({
 			entries[id] = { dir = dir, session_id = session_id }
 			table.insert(candidates, {
 				id = id,
-				title = label,
+				title = session_id and ("• " .. label) or label,
 				subtitle = (host and (host .. "  ") or "") .. (dir or "") .. (extra or ""),
+				icon = host and "server" or label:lower() == home_label and "person" or icon,
 				detail = session_id and not host and program_status(session_id) or nil,
 				running = session_id ~= nil,
 				index = #candidates + 1,
@@ -200,19 +203,19 @@ rex.action({
 				if #entry.aliases > 0 then
 					extra = "  (" .. table.concat(entry.aliases, ", ") .. ")"
 				end
-				add(entry.name, entry.dir, extra, nil, local_id(entry.name))
+				add(entry.name, entry.dir, extra, nil, local_id(entry.name), "star")
 			end
 		end
 		for _, root in ipairs(smart) do
 			local found = rex.exec({ "ls", "-1", root })
 			for name in ((found and found.stdout) or ""):gmatch("[^\n]+") do
-				add(name, root .. "/" .. name, nil, nil, local_id(name))
+				add(name, root .. "/" .. name, nil, nil, local_id(name), "folder")
 			end
 		end
 
 		-- Sessions that are up but aren't bookmarked anywhere still deserve a row.
 		for _, session in ipairs((listed and listed.sessions) or {}) do
-			add(session.label, nil, nil, nil, session.session_id)
+			add(session.label, nil, nil, nil, session.session_id, "terminal")
 		end
 
 		-- Sessions on the other servers declared with rex.host, listed as host/name.
@@ -235,14 +238,22 @@ rex.action({
 			end
 			return a.index < b.index
 		end)
-		local chosen = rex.ui.pick({ title = "Pick a Session", items = candidates })
+		local chosen = rex.ui.pick({
+			title = "Pick a Session",
+			placeholder = "Filter, or type a new session name",
+			items = candidates,
+			allow_other = true,
+		})
 		if not chosen then
 			return
 		end
-		local entry = entries[chosen]
-		if not entry then
-			return
+		if type(chosen) == "table" then
+			chosen = chosen.text:match("^%s*(.-)%s*$")
+			if chosen == "" then
+				return
+			end
 		end
+		local entry = entries[chosen] or { dir = home, session_id = local_id(chosen) }
 		local target = entry.session_id
 		if not target then
 			local created = rex.call("session.create", {

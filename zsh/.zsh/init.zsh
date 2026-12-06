@@ -3,6 +3,9 @@
 # Set XDG config home
 export XDG_CONFIG_HOME="$HOME/.config"
 
+# Local bin, before fzf.zsh and the other files that look for tools there
+export PATH=$HOME/.local/bin:$PATH
+
 # ZSH autocomplete functions (must load BEFORE plugins)
 if type brew &>/dev/null; then
     FPATH=$(brew --prefix)/share/zsh-completions:$FPATH

@@ -1,8 +1,5 @@
 # Environment variables and PATH configuration
 
-# Local bin
-export PATH=$HOME/.local/bin:$PATH
-
 # Go
 if [ -d $HOME/go/bin ]; then
   export GOPATH=$HOME/go

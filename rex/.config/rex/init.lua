@@ -77,7 +77,7 @@ rex.action({
 		rex.client.queue("client.setting.terminal.typography.line_height", { value = 16 })
 		rex.client.queue("client.setting.terminal.selection.corners", { value = false })
 		rex.client.queue("client.setting.terminal.colors.contrast", { value = false })
-		rex.client.queue("client.setting.interface.pane_padding.horizontal", { value = 4 })
+		rex.client.queue("client.setting.interface.pane_padding.horizontal", { value = 8 })
 		rex.client.queue("client.setting.interface.pane_padding.vertical", { value = 4 })
 		rex.client.queue("client.setting.terminal.cursor.shaders", { value = true })
 		rex.client.queue("client.setting.terminal.cursor.shader", { value = "warp" })
@@ -85,7 +85,7 @@ rex.action({
 			"client.setting.interface.toolbar.auto_hide_toolbar",
 			{ value = "always_show" }
 		)
-		rex.client.queue("client.setting.interface.panes.headers", { value = "always_show" })
+		rex.client.queue("client.setting.interface.panes.headers", { value = "hidden" })
 		rex.client.queue("client.setting.interface.panes.density", { value = "comfortable" })
 		rex.client.queue("client.setting.interface.tab_behavior.fill", { value = false })
 		rex.client.queue("client.setting.interface.tabs.count", { value = 0 })
@@ -94,15 +94,18 @@ rex.action({
 		rex.client.queue("client.setting.interface.animation.style", { value = "snappy" })
 		rex.client.queue("client.setting.interface.splits_focus.autobalance", { value = true })
 		rex.client.queue("client.setting.interface.pane_padding.program_background", { value = true })
-		rex.client.queue("client.setting.interface.active_panes.active_border", { value = false })
-		rex.client.queue("client.setting.interface.active_panes.active_border_color", { value = "red" })
-		rex.client.queue("client.setting.interface.active_panes.active_border_opacity", { value = 100 })
+		rex.client.queue("client.setting.interface.active_panes.active_border", { value = true })
+		rex.client.queue(
+			"client.setting.interface.active_panes.active_border_color",
+			{ value = "green" }
+		)
+		rex.client.queue("client.setting.interface.active_panes.active_border_opacity", { value = 50 })
 		rex.client.queue(
 			"client.setting.interface.active_panes.active_border_animation",
-			{ value = "move" }
+			{ value = "fade" }
 		)
-		rex.client.queue("client.setting.interface.inactive_panes.content_opacity", { value = 80 })
-		rex.client.queue("client.setting.interface.inactive_panes.surface_opacity", { value = 80 })
+		rex.client.queue("client.setting.interface.inactive_panes.content_opacity", { value = 100 })
+		rex.client.queue("client.setting.interface.inactive_panes.surface_opacity", { value = 100 })
 		rex.client.queue("client.setting.terminal.advanced_fonts.smoothing", { value = false })
 		rex.client.queue("client.setting.notifications.activity.status_done", {
 			dock_badge = true,

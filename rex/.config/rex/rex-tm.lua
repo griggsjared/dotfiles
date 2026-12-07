@@ -276,8 +276,8 @@ local function host_rows(host)
 	end
 	local entries = {}
 	for _, row in ipairs(rows) do
-		-- The host's own status uses what was seen from its picker, so this Mac
-		-- asks again and applies what was seen from here.
+		-- tm_rows' status counts what was seen from the host's own picker, so this
+		-- Mac asks again and counts what was seen from here.
 		row.detail = nil
 		if row.session_id then
 			local status_ok, status = pcall(program_status, call, row.session_id)
@@ -312,17 +312,18 @@ local function machine_rows(host, local_call)
 		at = at + 1
 	end
 
-	-- Puts machine's running sessions after the list's own running rows, and its
-	-- row, which lists their names, at the end. machine is "" for this Mac. Each
-	-- session's status comes from call, which reaches that machine.
-	local function add_machine(machine, title, sessions, call)
+	-- Puts machine's running sessions, with their status, after the list's own
+	-- running rows, and its row, which lists their names, at the end. machine is
+	-- nil for this Mac.
+	local function add_machine(machine, title, sessions)
+		local call = machine and cli(machine) or local_call
 		local labels = {}
 		for _, session in ipairs(sessions) do
 			local status_ok, status = pcall(program_status, call, session.session_id)
-			local id = "@" .. machine .. "/" .. session.label
+			local id = "@" .. (machine or "") .. "/" .. session.label
 			-- No names, so a name given to pick_session only matches this machine.
 			list.entries[id] = {
-				host = machine ~= "" and machine or nil,
+				host = machine,
 				label = session.label,
 				session_id = session.session_id,
 				names = {},
@@ -330,7 +331,7 @@ local function machine_rows(host, local_call)
 			table.insert(list.candidates, at, {
 				id = id,
 				title = "• " .. session.label,
-				subtitle = machine ~= "" and machine or "This Mac",
+				subtitle = machine or "This Mac",
 				icon = "server",
 				detail = status_ok and status or nil,
 				running = true,
@@ -339,7 +340,7 @@ local function machine_rows(host, local_call)
 			table.insert(labels, session.label)
 		end
 		table.insert(list.candidates, {
-			id = "@" .. machine,
+			id = "@" .. (machine or ""),
 			title = title,
 			subtitle = #labels > 0 and ("• " .. table.concat(labels, ", ")) or "",
 			icon = "server",
@@ -348,7 +349,7 @@ local function machine_rows(host, local_call)
 
 	if host then
 		local listed = local_call("session.list", {})
-		add_machine("", "‹ This Mac", (listed and listed.sessions) or {}, local_call)
+		add_machine(nil, "‹ This Mac", (listed and listed.sessions) or {})
 		return list
 	end
 	-- rex.servers() lists only the hosts the app is connected to, and is empty
@@ -361,7 +362,7 @@ local function machine_rows(host, local_call)
 		running[label] = ok and reply and reply.sessions or {}
 	end
 	for _, known in ipairs((cli()("hosts.list", {}) or {}).hosts or {}) do
-		add_machine(known.label, known.label .. " ›", running[known.label] or {}, cli(known.label))
+		add_machine(known.label, known.label .. " ›", running[known.label] or {})
 	end
 	return list
 end

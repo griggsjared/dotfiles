@@ -41,8 +41,16 @@ local function tm_entries()
 	return sessions, smart
 end
 
+-- Rex for Mac bundles its CLI here; elsewhere, such as a Linux host running
+-- this file for the iPhone app, rex is on PATH.
 local REX_BIN = home
 	.. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"
+local bundled = io.open(REX_BIN, "r")
+if bundled then
+	bundled:close()
+else
+	REX_BIN = "rex"
+end
 
 -- Which picker pick_session opens: "ui" for Rex's own list, "tui" for the fzf
 -- popup. The setting is tm's config file, and TM_PICKER overrides it, as tm's
@@ -138,9 +146,12 @@ end
 local function cli(host)
 	return function(method, params)
 		local argv = { REX_BIN, "api", "call", method, rex.json.encode(params) }
+		-- An unreachable host otherwise holds the picker for the CLI's default 10s.
 		if host then
-			table.insert(argv, 2, host)
 			table.insert(argv, 2, "-S")
+			table.insert(argv, 3, host)
+			table.insert(argv, 4, "--timeout")
+			table.insert(argv, 5, "5s")
 		end
 		local r, err = rex.exec(argv, {
 			timeout = 10,
@@ -159,32 +170,28 @@ local function cli(host)
 	end
 end
 
--- The rows both pickers show: tm's sessions with their aliases, the
--- directories under its smart directories, the sessions that are running
--- anyway, and the sessions on the other hosts in this file. Returns the rows
--- by id and the rows in display order.
+-- One machine's rows: tm's sessions with their aliases, the directories under
+-- its smart directories, and the sessions that are running anyway. local_call
+-- reaches that machine's server. Returns the rows by id and the rows in display
+-- order.
 local function session_rows(local_call)
 	local sessions, smart = tm_entries()
 	local entries, candidates = {}, {}
 
 	local home_label = "home"
 
-	local function add(label, dir, extra, host, session_id, icon)
-		if not label or label == "" then
+	local function add(label, dir, extra, session_id, icon)
+		if not label or label == "" or entries[label] then
 			return
 		end
-		local id = host and (host .. "/" .. label) or label
-		if entries[id] then
-			return
-		end
-		entries[id] =
-			{ label = label, dir = dir, session_id = session_id, host = host, names = { label:lower() } }
+		entries[label] =
+			{ label = label, dir = dir, session_id = session_id, names = { label:lower() } }
 		table.insert(candidates, {
-			id = id,
+			id = label,
 			title = session_id and ("• " .. label) or label,
-			subtitle = (host and (host .. "  ") or "") .. (dir or "") .. (extra or ""),
-			icon = host and "server" or label:lower() == home_label and "person" or icon,
-			detail = session_id and not host and program_status(local_call, session_id) or nil,
+			subtitle = (dir or "") .. (extra or ""),
+			icon = label:lower() == home_label and "person" or icon,
+			detail = session_id and program_status(local_call, session_id) or nil,
 			running = session_id ~= nil,
 			index = #candidates + 1,
 		})
@@ -208,7 +215,7 @@ local function session_rows(local_call)
 			if #entry.aliases > 0 then
 				extra = "  (" .. table.concat(entry.aliases, ", ") .. ")"
 			end
-			add(entry.name, entry.dir, extra, nil, local_id(entry.name), "star")
+			add(entry.name, entry.dir, extra, local_id(entry.name), "star")
 			local added = entries[entry.name]
 			for _, alias in ipairs(entry.aliases) do
 				table.insert(added.names, alias:lower())
@@ -218,23 +225,13 @@ local function session_rows(local_call)
 	for _, root in ipairs(smart) do
 		local found = rex.exec({ "ls", "-1", root })
 		for name in ((found and found.stdout) or ""):gmatch("[^\n]+") do
-			add(name, root .. "/" .. name, nil, nil, local_id(name), "folder")
+			add(name, root .. "/" .. name, nil, local_id(name), "folder")
 		end
 	end
 
 	-- Sessions that are up but aren't bookmarked anywhere still deserve a row.
 	for _, session in ipairs((listed and listed.sessions) or {}) do
-		add(session.label, nil, "this Mac", nil, session.session_id, "terminal")
-	end
-
-	-- Sessions on the other servers declared with rex.host, listed as host/name.
-	for _, host in ipairs(rex.servers()) do
-		local ok, reply = pcall(function()
-			return rex.server(host).call("session.list", {})
-		end)
-		for _, session in ipairs((ok and reply and reply.sessions) or {}) do
-			add(session.label, nil, nil, host, session.session_id)
-		end
+		add(session.label, nil, nil, session.session_id, "terminal")
 	end
 
 	table.sort(candidates, function(a, b)
@@ -252,28 +249,120 @@ local function session_rows(local_call)
 	return entries, candidates
 end
 
--- The row a picker chose: one session_rows listed, a host/label row from a host
--- the caller can't list, or a name typed into the picker for a new session. Only
--- a known host's label makes a remote row, so a typed name may contain a slash.
-local function resolve(entries, row_id)
-	local entry = entries[row_id]
-	if entry then
-		return entry
-	end
-	local host, label = row_id:match("^(.+)/(.+)$")
-	if host then
-		for _, known in ipairs((cli()("hosts.list", {}) or {}).hosts or {}) do
-			if known.label:lower() == host:lower() then
-				return { host = known.label, label = label }
-			end
+-- A host's own list, from the tm_rows action in its copy of this file, so the
+-- rows follow its tm config. A host without that action still lists its
+-- running sessions, and is assumed to have fzf since it can't say.
+local function host_rows(host)
+	local call = cli(host)
+	local ok, reply = pcall(call, "client.action", { action = "tm_rows" })
+	local result = ok and reply and reply.result or {}
+	local rows = result.rows or {}
+	-- The CLI's error for a host it can't connect to, which isn't asked again. Any
+	-- other failure, such as a host without tm_rows, falls back to session.list.
+	local reached = ok or not tostring(reply):find("could not be reached", 1, true)
+	if not ok and reached then
+		local listed_ok, listed = pcall(call, "session.list", {})
+		for _, session in ipairs((listed_ok and listed and listed.sessions) or {}) do
+			table.insert(rows, {
+				id = session.label,
+				label = session.label,
+				session_id = session.session_id,
+				title = "• " .. session.label,
+				subtitle = "",
+				icon = "terminal",
+				running = true,
+			})
 		end
 	end
-	return { label = row_id, dir = home }
+	local entries = {}
+	for _, row in ipairs(rows) do
+		-- Its badges clear only when its own picker switches there, never from here.
+		row.detail = nil
+		entries[row.id] = {
+			host = host,
+			label = row.label,
+			dir = row.dir,
+			session_id = row.session_id,
+			names = row.names or { row.label:lower() },
+		}
+	end
+	return { entries = entries, candidates = rows, reached = reached, fzf = result.fzf ~= false }
+end
+
+-- The picker's list for one machine, this Mac when host is nil: its rows, then
+-- a row for every other machine, @label (@ for this Mac), which opens that
+-- machine's list. Sessions running on the hosts the app is connected to also
+-- get rows, @host/label, and their names on the host's row. Returns a table
+-- shaped like host_rows'.
+local function machine_rows(host, local_call)
+	local list
+	if host then
+		list = host_rows(host)
+	else
+		local entries, candidates = session_rows(local_call)
+		list = { entries = entries, candidates = candidates, reached = true, fzf = true }
+	end
+	if host then
+		table.insert(
+			list.candidates,
+			{ id = "@", title = "‹ This Mac", subtitle = "", icon = "server" }
+		)
+	end
+	-- rex.servers() lists only the hosts the app is connected to, and is empty
+	-- when the CLI ran the action.
+	local running = {}
+	for _, label in ipairs(rex.servers()) do
+		local ok, reply = pcall(function()
+			return rex.server(label).call("session.list", {})
+		end)
+		running[label] = ok and reply and reply.sessions or {}
+	end
+	local at = 1
+	while list.candidates[at] and list.candidates[at].running do
+		at = at + 1
+	end
+	for _, known in ipairs((cli()("hosts.list", {}) or {}).hosts or {}) do
+		if known.label ~= host then
+			local labels = {}
+			for _, session in ipairs(running[known.label] or {}) do
+				local id = "@" .. known.label .. "/" .. session.label
+				-- No names, so a name given to pick_session only matches this machine.
+				list.entries[id] = {
+					host = known.label,
+					label = session.label,
+					session_id = session.session_id,
+					names = {},
+				}
+				table.insert(list.candidates, at, {
+					id = id,
+					title = "• " .. session.label,
+					subtitle = known.label,
+					icon = "server",
+					running = true,
+				})
+				at = at + 1
+				table.insert(labels, session.label)
+			end
+			table.insert(list.candidates, {
+				id = "@" .. known.label,
+				title = known.label .. " ›",
+				subtitle = #labels > 0 and ("• " .. table.concat(labels, ", ")) or "",
+				icon = "server",
+			})
+		end
+	end
+	return list
+end
+
+-- The row a picker chose on a machine, host being nil for this Mac: a listed
+-- row, or a name typed into the picker for a new session there.
+local function resolve(entries, row_id, host)
+	return entries[row_id] or { host = host, label = row_id, dir = not host and home or nil }
 end
 
 -- Opens a picked row on the app client client_id, from any picker. client_id
 -- must be the app's own id; an action run with `rex -C … do` gets the CLI's.
--- A missing local session is created and a missing remote one is an error. A
+-- A missing session is created on its machine, in the row's directory. A
 -- session id only resolves on its own server, and the app has a different
 -- client id on each, so a remote switch goes to the app's client on that host.
 local function go_to(entry, client_id)
@@ -289,9 +378,6 @@ local function go_to(entry, client_id)
 			end
 		end
 	end
-	if not target and entry.host then
-		error("no session named " .. entry.label .. " on " .. entry.host, 0)
-	end
 	if not target then
 		local created = call("session.create", {
 			label = entry.label,
@@ -300,7 +386,8 @@ local function go_to(entry, client_id)
 					layout = {
 						block = {
 							flavor = "com.superlogical.terminal.shell",
-							options = { cwd = entry.dir },
+							-- With no directory, the host starts the shell where it chooses.
+							options = entry.dir and { cwd = entry.dir } or nil,
 						},
 					},
 				},
@@ -311,7 +398,10 @@ local function go_to(entry, client_id)
 	if not target then
 		return
 	end
-	mark_seen(call, target)
+	-- seen only covers this machine's rows; remote rows show no status here.
+	if not entry.host then
+		mark_seen(call, target)
+	end
 	bump_recent(call, target)
 	local clients = { client_id }
 	if entry.host then
@@ -335,10 +425,21 @@ local function go_to(entry, client_id)
 	end
 end
 
--- pick_session's rows in a floating terminal running fzf, the way tmux's
--- display-popup runs tm. shell = "none" keeps zsh and its startup files out of
--- it, since they made the popup slow; the script sets PATH itself.
-local function show_popup(ctx, candidates, client_id)
+-- Shows host's rows (this Mac when nil) in fzf, in a floating terminal over
+-- session_id on session_host, the way tmux's display-popup runs tm. The
+-- terminal runs on session_host, so there it uses that machine's rex and calls
+-- back to this Mac's tailnet address; with none, nothing opens and this returns
+-- false. shell = "none" keeps zsh's slow startup files out, so the script sets
+-- PATH itself.
+local function show_popup(session_id, session_host, host, candidates, client_id)
+	local back
+	if session_host then
+		local https = (cli()("server.status", {}).tailscale or {}).https
+		back = https and https.state == "available" and https.url or nil
+		if not back then
+			return false
+		end
+	end
 	-- fzf gets a hidden id column, as tm's does, and the rest as the line shown.
 	local rows = {}
 	for _, item in ipairs(candidates) do
@@ -351,9 +452,15 @@ local function show_popup(ctx, candidates, client_id)
 	-- The flags and colours are FZF_DEFAULT_OPTS from ~/.zsh/fzf.zsh, which the
 	-- tmux popup inherits, plus the arguments tm passes to fzf.
 	local script = [[
-export PATH="/opt/homebrew/bin:$PATH"
-out=$(printf '%s\n' "$3" | fzf --exit-0 --print-query --expect=alt-enter \
-	--delimiter='\t' --with-nth=2.. \
+client=$1 rows=$2 back=$3 host=$4 session=$5 session_host=$6
+export PATH="/opt/homebrew/bin:$HOME/.local/bin:$PATH"
+if ! command -v fzf >/dev/null; then
+	printf 'fzf is not installed on this machine\nPress Enter to close'
+	read -r _
+	exit 0
+fi
+out=$(printf '%s\n' "$rows" | fzf --exit-0 --print-query --expect=alt-enter \
+	--delimiter='\t' --with-nth=2.. ${host:+--header="$host"} \
 	--color=bg:-1,bg+:-1,preview-bg:-1,input-bg:-1,header-bg:-1 \
 	--color=fg:white,hl:yellow --color=fg+:white,hl+:yellow \
 	--color=info:cyan,prompt:magenta,pointer:red \
@@ -370,12 +477,15 @@ if [ "$(printf '%s\n' "$out" | sed -n 2p)" = alt-enter ] || [ -z "$sel" ]; then
 	sel=$query
 fi
 if [ -n "$sel" ]; then
-	env -u REX_BLOCK -u REX_SESSION -u REX_CLIENT "$1" do popup_select name="$sel" client_id="$2" ||
+	env -u REX_BLOCK -u REX_SESSION -u REX_CLIENT rex ${back:+-S "$back"} \
+		do popup_select name="$sel" client_id="$client" host="$host" \
+		session_id="$session" session_host="$session_host" ||
 		{ printf '\nPress Enter to close'; read -r _; }
 fi
 ]]
-	rex.call("session.new_layer", {
-		session_id = ctx.session_id,
+	-- rex.call creates no layer when the CLI runs popup_select.
+	cli(session_host)("session.new_layer", {
+		session_id = session_id,
 		-- Centred, and smaller than tmux's 60%×40%, since Rex's window is the whole screen.
 		bounds = { 0.3, 0.35, 0.4, 0.3 },
 		focus = true,
@@ -389,25 +499,31 @@ fi
 						"-c",
 						script,
 						"show_popup",
-						REX_BIN,
 						client_id or "",
 						table.concat(rows, "\n"),
+						back or "",
+						host or "",
+						session_id,
+						session_host or "",
 					},
 				},
 			},
 		},
 	})
+	return true
 end
 
 rex.action({
 	name = "pick_session",
 	title = "Pick a Session…",
-	description = "Lists the sessions in ~/.config/tm/config.yaml, the directories under its smart directories, every running session, and the sessions on the other hosts in this file. A name that matches no row starts a new session in your home directory. With a name argument, goes straight to the one session whose name or alias is exactly that or starts with it, and opens the picker when none or several match. client_id names the app client to switch when the CLI runs this, as rtm does.",
+	description = "Lists the focused session's machine: the sessions in its ~/.config/tm/config.yaml, the directories under its smart directories and every running session, the sessions running on the hosts the app is connected to, then a row for each other machine that opens that machine's list. A name that matches no row starts a new session on that machine. With a name argument, goes straight to the one session whose name or alias is exactly that or starts with it, and opens the picker when none or several match. client_id names the app client to switch when the CLI runs this, as rtm does.",
 	args = { name = "string?", client_id = "string?" },
 	run = function(ctx, args)
 		-- rex.call is faster, but from a remote session it reaches that server.
-		local entries, candidates = session_rows(ctx.server and cli() or rex.call)
-		if #candidates == 0 then
+		local local_call = ctx.server and cli() or rex.call
+		local host = ctx.server
+		local list = machine_rows(host, local_call)
+		if #list.candidates == 0 then
 			return
 		end
 
@@ -416,13 +532,11 @@ rex.action({
 			typed = typed:lower()
 			for _, exact in ipairs({ true, false }) do
 				local found, count = nil, 0
-				for id, entry in pairs(entries) do
-					if not entry.host then
-						for _, name in ipairs(entry.names) do
-							if (exact and name == typed) or (not exact and name:sub(1, #typed) == typed) then
-								found, count = id, count + 1
-								break
-							end
+				for id, entry in pairs(list.entries) do
+					for _, name in ipairs(entry.names) do
+						if (exact and name == typed) or (not exact and name:sub(1, #typed) == typed) then
+							found, count = id, count + 1
+							break
 						end
 					end
 				end
@@ -434,27 +548,40 @@ rex.action({
 
 		local client_id = args.client_id or ctx.client_id
 		local chosen = args.name and match_name(args.name)
-		-- A layer runs on the host of the focused session, which has no rex at
-		-- REX_BIN and no route back here, so remote sessions get Rex's picker.
-		if not chosen and picker() == "tui" and not ctx.server then
-			show_popup(ctx, candidates, client_id)
-			return
+		-- The iPhone, a host that can't be reached or has no fzf, and a host when this
+		-- Mac has no tailnet address for the popup to call back to get Rex's picker.
+		if not chosen and picker() == "tui" and list.reached and list.fzf then
+			local client = local_call("client.inspect", { client_id = client_id }).client
+			if
+				client.info.platform ~= "ios"
+				and show_popup(ctx.session_id, ctx.server, host, list.candidates, client_id)
+			then
+				return
+			end
 		end
-		if not chosen then
+		while not chosen do
 			chosen = rex.ui.pick({
-				title = "Pick a Session",
+				title = host
+						and ("Pick a Session on " .. host .. (list.reached and "" or ", not reachable"))
+					or "Pick a Session",
 				placeholder = "Filter, or type a new session name",
-				items = candidates,
+				items = list.candidates,
 				allow_other = true,
 			})
 			if type(chosen) == "table" then
 				chosen = chosen.text:match("^%s*(.-)%s*$")
 			end
+			if not chosen or chosen == "" then
+				return
+			end
+			local machine = chosen:match("^@([^/]*)$")
+			if machine then
+				host = machine ~= "" and machine or nil
+				list = machine_rows(host, local_call)
+				chosen = nil
+			end
 		end
-		if not chosen or chosen == "" then
-			return
-		end
-		go_to(resolve(entries, chosen), client_id)
+		go_to(resolve(list.entries, chosen, host), client_id)
 	end,
 })
 
@@ -472,9 +599,53 @@ rex.action({
 rex.action({
 	name = "popup_select",
 	title = "Go to a Session Row (popup)",
-	description = "Opens the row with exactly this id, as picking it in Pick a Session… would, and switches the client given by client_id. The popup picker calls it with the row you chose.",
-	args = { name = "string", client_id = "string?" },
+	description = "Opens the row with exactly this id from host's list (this Mac when empty), as picking it in Pick a Session… would, and switches the client given by client_id. A machine's row reopens the popup on that machine's list, in session_id on session_host. The popup picker calls it with the row you chose.",
+	args = {
+		name = "string",
+		client_id = "string?",
+		host = "string?",
+		session_id = "string?",
+		session_host = "string?",
+	},
 	run = function(_, args)
-		go_to(resolve(session_rows(rex.call), args.name), args.client_id)
+		local host = args.host ~= "" and args.host or nil
+		-- The CLI has no host connections to list these rows again, so the id says it all.
+		local remote, label = args.name:match("^@([^/]+)/(.+)$")
+		if remote then
+			go_to({ host = remote, label = label }, args.client_id)
+			return
+		end
+		local machine = args.name:match("^@([^/]*)$")
+		if machine then
+			host = machine ~= "" and machine or nil
+			local list = machine_rows(host, rex.call)
+			if not list.reached then
+				error(machine .. " could not be reached", 0)
+			end
+			local session_host = args.session_host ~= "" and args.session_host or nil
+			show_popup(args.session_id, session_host, host, list.candidates, args.client_id)
+			return
+		end
+		go_to(resolve(machine_rows(host, rex.call).entries, args.name, host), args.client_id)
+	end,
+})
+
+rex.action({
+	name = "tm_rows",
+	title = "List Session Rows",
+	description = "Returns this machine's Pick a Session… rows, with each row's label, directory and running session id, and whether fzf is installed, for a picker on another machine.",
+	run = function()
+		local entries, candidates = session_rows(rex.call)
+		for _, row in ipairs(candidates) do
+			local entry = entries[row.id]
+			row.label, row.dir, row.session_id, row.names =
+				entry.label, entry.dir, entry.session_id, entry.names
+		end
+		local fzf = rex.exec({
+			"sh",
+			"-c",
+			'PATH="/opt/homebrew/bin:$HOME/.local/bin:$PATH" command -v fzf',
+		})
+		return { rows = candidates, fzf = fzf ~= nil and fzf.ok }
 	end,
 })

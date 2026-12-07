@@ -39,7 +39,7 @@ rex.bind("ctrl+a>8", "client.tab.goto", { index = 8 })
 rex.bind("ctrl+a>9", "client.tab.goto", { index = 9 })
 rex.bind("ctrl+a>v", "pane.split", { direction = "right" })
 rex.bind("ctrl+a>s", "pane.split", { direction = "down" })
-rex.bind("ctrl+a>x", "pane.close")
+rex.bind("ctrl+a>x", "kill_pane")
 rex.bind("ctrl+a>d", "default_session") -- tmux's detach; Rex has none, so go to the home session
 rex.bind("ctrl+a>left", "pane.focus", { direction = "left" })
 rex.bind("ctrl+a>right", "pane.focus", { direction = "right" })
@@ -61,6 +61,47 @@ rex.bind("repeat/alt+up", "pane.resize", { amount = 1, direction = "up" })
 rex.bind("repeat/alt+down", "pane.resize", { amount = 1, direction = "down" })
 
 require("rex-tm")
+
+-- pane.close refuses the last pane in a tab. This follows tmux's kill-pane, and
+-- lands on the home session where tmux would detach.
+rex.action({
+	name = "kill_pane",
+	title = "Kill Pane",
+	description = "Closes the focused pane, its tab if it was the last pane, and its session if it was the last tab, landing on the home session.",
+	run = function(ctx)
+		-- The app closes panes and tabs itself; closing them from here leaves it
+		-- reporting that the session is gone. A session is only destroyed here once
+		-- the app has left it for home.
+		local view = rex.call("session.view", { session_id = ctx.session_id })
+		local windows = view.windows or {}
+		for _, window in ipairs(windows) do
+			local count, mine = 0, false
+			for _, layer in ipairs(window.layers or {}) do
+				for _, block in ipairs(layer.blocks or {}) do
+					count = count + 1
+					mine = mine or block.block_id == ctx.block_id
+				end
+			end
+			if mine and count == 1 then
+				if #windows > 1 then
+					rex.client.queue("client.tab.close")
+					return
+				end
+				-- Closing home itself gets a fresh home rather than landing back on this one.
+				if (view.label or ""):lower() == "home" then
+					rex.call("session.set_label", { session_id = ctx.session_id, label = "closing" })
+				end
+				local _, err = rex.invoke("default_session")
+				if err ~= nil then
+					error(err, 0)
+				end
+				rex.call("session.destroy", { session_id = ctx.session_id })
+				return
+			end
+		end
+		rex.client.queue("pane.close")
+	end,
+})
 
 -- Appearance and interface settings, which have no config-file settings in this Rex version.
 rex.action({

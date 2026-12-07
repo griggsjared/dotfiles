@@ -18,7 +18,17 @@ fi
 setopt completealiases
 
 autoload -Uz compinit
-compinit
+# Full audit and dump rebuild only when the dump is missing or over a day old;
+# the touch then records when the last full audit ran.
+_zcompdump="${ZDOTDIR:-$HOME}/.zcompdump"
+_zcompdump_old=("$_zcompdump"(N.mh+24))
+if (( $#_zcompdump_old )); then
+    compinit
+    [[ -s $_zcompdump ]] && touch "$_zcompdump"
+else
+    compinit -C
+fi
+unset _zcompdump _zcompdump_old
 
 # NVM bash completion
 [ -s "/opt/homebrew/opt/nvm/etc/bash_completion.d/nvm" ] && \. "/opt/homebrew/opt/nvm/etc/bash_completion.d/nvm"

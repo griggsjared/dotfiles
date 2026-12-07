@@ -276,8 +276,13 @@ local function host_rows(host)
 	end
 	local entries = {}
 	for _, row in ipairs(rows) do
-		-- Its badges clear only when its own picker switches there, never from here.
+		-- The host's own status uses what was seen from its picker, so this Mac
+		-- asks again and applies what was seen from here.
 		row.detail = nil
+		if row.session_id then
+			local status_ok, status = pcall(program_status, call, row.session_id)
+			row.detail = status_ok and status or nil
+		end
 		entries[row.id] = {
 			host = host,
 			label = row.label,
@@ -289,11 +294,11 @@ local function host_rows(host)
 	return { entries = entries, candidates = rows, reached = reached, fzf = result.fzf ~= false }
 end
 
--- The picker's list for one machine, this Mac when host is nil: its rows, then
--- a row for every other machine, @label (@ for this Mac), which opens that
--- machine's list. Sessions running on the hosts the app is connected to also
--- get rows, @host/label, and their names on the host's row. Returns a table
--- shaped like host_rows'.
+-- The picker's list for one machine, this Mac when host is nil. This Mac's list
+-- adds, for each host, the sessions running there when the app is connected to
+-- it (@host/label) and a row that opens its list (@host). A host's list adds
+-- this Mac's running sessions (@/label) and a row back to this Mac (@) instead.
+-- Returns a table shaped like host_rows'.
 local function machine_rows(host, local_call)
 	local list
 	if host then
@@ -302,11 +307,49 @@ local function machine_rows(host, local_call)
 		local entries, candidates = session_rows(local_call)
 		list = { entries = entries, candidates = candidates, reached = true, fzf = true }
 	end
+	local at = 1
+	while list.candidates[at] and list.candidates[at].running do
+		at = at + 1
+	end
+
+	-- Puts machine's running sessions after the list's own running rows, and its
+	-- row, which lists their names, at the end. machine is "" for this Mac. Each
+	-- session's status comes from call, which reaches that machine.
+	local function add_machine(machine, title, sessions, call)
+		local labels = {}
+		for _, session in ipairs(sessions) do
+			local status_ok, status = pcall(program_status, call, session.session_id)
+			local id = "@" .. machine .. "/" .. session.label
+			-- No names, so a name given to pick_session only matches this machine.
+			list.entries[id] = {
+				host = machine ~= "" and machine or nil,
+				label = session.label,
+				session_id = session.session_id,
+				names = {},
+			}
+			table.insert(list.candidates, at, {
+				id = id,
+				title = "• " .. session.label,
+				subtitle = machine ~= "" and machine or "This Mac",
+				icon = "server",
+				detail = status_ok and status or nil,
+				running = true,
+			})
+			at = at + 1
+			table.insert(labels, session.label)
+		end
+		table.insert(list.candidates, {
+			id = "@" .. machine,
+			title = title,
+			subtitle = #labels > 0 and ("• " .. table.concat(labels, ", ")) or "",
+			icon = "server",
+		})
+	end
+
 	if host then
-		table.insert(
-			list.candidates,
-			{ id = "@", title = "‹ This Mac", subtitle = "", icon = "server" }
-		)
+		local listed = local_call("session.list", {})
+		add_machine("", "‹ This Mac", (listed and listed.sessions) or {}, local_call)
+		return list
 	end
 	-- rex.servers() lists only the hosts the app is connected to, and is empty
 	-- when the CLI ran the action.
@@ -317,39 +360,8 @@ local function machine_rows(host, local_call)
 		end)
 		running[label] = ok and reply and reply.sessions or {}
 	end
-	local at = 1
-	while list.candidates[at] and list.candidates[at].running do
-		at = at + 1
-	end
 	for _, known in ipairs((cli()("hosts.list", {}) or {}).hosts or {}) do
-		if known.label ~= host then
-			local labels = {}
-			for _, session in ipairs(running[known.label] or {}) do
-				local id = "@" .. known.label .. "/" .. session.label
-				-- No names, so a name given to pick_session only matches this machine.
-				list.entries[id] = {
-					host = known.label,
-					label = session.label,
-					session_id = session.session_id,
-					names = {},
-				}
-				table.insert(list.candidates, at, {
-					id = id,
-					title = "• " .. session.label,
-					subtitle = known.label,
-					icon = "server",
-					running = true,
-				})
-				at = at + 1
-				table.insert(labels, session.label)
-			end
-			table.insert(list.candidates, {
-				id = "@" .. known.label,
-				title = known.label .. " ›",
-				subtitle = #labels > 0 and ("• " .. table.concat(labels, ", ")) or "",
-				icon = "server",
-			})
-		end
+		add_machine(known.label, known.label .. " ›", running[known.label] or {}, cli(known.label))
 	end
 	return list
 end
@@ -398,10 +410,7 @@ local function go_to(entry, client_id)
 	if not target then
 		return
 	end
-	-- seen only covers this machine's rows; remote rows show no status here.
-	if not entry.host then
-		mark_seen(call, target)
-	end
+	mark_seen(call, target)
 	bump_recent(call, target)
 	local clients = { client_id }
 	if entry.host then
@@ -516,7 +525,7 @@ end
 rex.action({
 	name = "pick_session",
 	title = "Pick a Session…",
-	description = "Lists the focused session's machine: the sessions in its ~/.config/tm/config.yaml, the directories under its smart directories and every running session, the sessions running on the hosts the app is connected to, then a row for each other machine that opens that machine's list. A name that matches no row starts a new session on that machine. With a name argument, goes straight to the one session whose name or alias is exactly that or starts with it, and opens the picker when none or several match. client_id names the app client to switch when the CLI runs this, as rtm does.",
+	description = "Lists the focused session's machine: the sessions in its ~/.config/tm/config.yaml, the directories under its smart directories and every running session. This Mac's list adds the sessions running on connected hosts and a row per host that opens its list; a host's list adds this Mac's running sessions and a row back to this Mac. A name that matches no row starts a new session on that machine. With a name argument, goes straight to the one session whose name or alias is exactly that or starts with it, and opens the picker when none or several match. client_id names the app client to switch when the CLI runs this, as rtm does.",
 	args = { name = "string?", client_id = "string?" },
 	run = function(ctx, args)
 		-- rex.call is faster, but from a remote session it reaches that server.
@@ -610,9 +619,9 @@ rex.action({
 	run = function(_, args)
 		local host = args.host ~= "" and args.host or nil
 		-- The CLI has no host connections to list these rows again, so the id says it all.
-		local remote, label = args.name:match("^@([^/]+)/(.+)$")
+		local remote, label = args.name:match("^@([^/]*)/(.+)$")
 		if remote then
-			go_to({ host = remote, label = label }, args.client_id)
+			go_to({ host = remote ~= "" and remote or nil, label = label }, args.client_id)
 			return
 		end
 		local machine = args.name:match("^@([^/]*)$")

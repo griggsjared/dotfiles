@@ -41,6 +41,9 @@ local function tm_entries()
 	return sessions, smart
 end
 
+local REX_BIN = home
+	.. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"
+
 -- Higher rank means the session needs you sooner; idle records are not worth showing.
 -- Pickers only accept a fixed set of icon names, so the symbol goes in the text.
 local STATE_RANK = { blocked = 4, error = 3, working = 2, done = 1 }
@@ -51,14 +54,14 @@ local STATE_SYMBOL = { blocked = "🔔", error = "❌", working = "⏳", done = 
 -- of its own tab indicators, and this resets when the config reloads.
 local seen = {}
 
-local function session_records(session_id)
-	rex.call("session.attach", { session_id = session_id })
-	local view = rex.call("session.view", { session_id = session_id })
+local function session_records(call, session_id)
+	call("session.attach", { session_id = session_id })
+	local view = call("session.view", { session_id = session_id })
 	local found = {}
 	for _, window in ipairs((view and view.windows) or {}) do
 		for _, layer in ipairs(window.layers or {}) do
 			for _, block in ipairs(layer.blocks or {}) do
-				local reply = rex.call("com.superlogical.terminal.program_status", {
+				local reply = call("com.superlogical.terminal.program_status", {
 					session_id = session_id,
 					block_id = block.block_id,
 				})
@@ -74,8 +77,8 @@ local function session_records(session_id)
 	return found
 end
 
-local function mark_seen(session_id)
-	for _, item in ipairs(session_records(session_id)) do
+local function mark_seen(call, session_id)
+	for _, item in ipairs(session_records(call, session_id)) do
 		if item.record.state == "done" or item.record.state == "error" then
 			seen[item.key] = item.record.updated_at
 		end
@@ -84,18 +87,18 @@ end
 
 -- Moves the session to the front of Rex's session order, so the picker lists
 -- the most recently used running sessions first, as tm does.
-local function bump_recent(session_id)
-	local listed = rex.call("session.list", {})
+local function bump_recent(call, session_id)
+	local listed = call("session.list", {})
 	local first = listed and listed.sessions and listed.sessions[1]
 	if first and first.session_id ~= session_id then
-		pcall(rex.call, "session.move", { session_id = session_id, before_session_id = first.session_id })
+		pcall(call, "session.move", { session_id = session_id, before_session_id = first.session_id })
 	end
 end
 
 -- The most urgent unseen status any program in the session reports, such as "✅ pi".
-local function program_status(session_id)
+local function program_status(call, session_id)
 	local best, best_rank = nil, 0
-	for _, item in ipairs(session_records(session_id)) do
+	for _, item in ipairs(session_records(call, session_id)) do
 		local rank = STATE_RANK[item.record.state] or 0
 		if rank > best_rank and seen[item.key] ~= item.record.updated_at then
 			best, best_rank = item.record, rank
@@ -111,7 +114,20 @@ rex.action({
 	title = "Pick a Session…",
 	description = "Lists the sessions in ~/.config/tm/config.yaml, the directories under its smart directories, every running session, and the sessions on the other hosts in this file. A name that matches no row starts a new session in your home directory. With a name argument, goes straight to the one session whose name or alias is exactly that or starts with it, and opens the picker when none or several match.",
 	args = { name = "string?" },
-	run = function(_, args)
+	run = function(ctx, args)
+		local function cli_call(method, params)
+			local r, err = rex.exec({ REX_BIN, "api", "call", method, rex.json.encode(params) }, {
+				timeout = 10,
+				env = { REX_BLOCK = false, REX_SESSION = false },
+			})
+			if r == nil or not r.ok then
+				error(err or r.stderr, 0)
+			end
+			return r.stdout ~= "" and rex.json.decode(r.stdout) or nil
+		end
+		-- From a remote session, rex.call goes to that remote server and the local
+		-- one has no name to reach it by, so local calls go through the CLI.
+		local local_call = ctx.server and cli_call or rex.call
 		local sessions, smart = tm_entries()
 		local entries, candidates = {}, {}
 
@@ -131,14 +147,14 @@ rex.action({
 				title = session_id and ("• " .. label) or label,
 				subtitle = (host and (host .. "  ") or "") .. (dir or "") .. (extra or ""),
 				icon = host and "server" or label:lower() == home_label and "person" or icon,
-				detail = session_id and not host and program_status(session_id) or nil,
+				detail = session_id and not host and program_status(local_call, session_id) or nil,
 				running = session_id ~= nil,
 				index = #candidates + 1,
 			})
 		end
 
 		local here, recent = {}, {}
-		local listed = rex.call("session.list", {})
+		local listed = local_call("session.list", {})
 		for position, session in ipairs((listed and listed.sessions) or {}) do
 			here[session.label:lower()] = { id = session.session_id, label = session.label }
 			recent[session.session_id] = position
@@ -171,7 +187,7 @@ rex.action({
 
 		-- Sessions that are up but aren't bookmarked anywhere still deserve a row.
 		for _, session in ipairs((listed and listed.sessions) or {}) do
-			add(session.label, nil, nil, nil, session.session_id, "terminal")
+			add(session.label, nil, "this Mac", nil, session.session_id, "terminal")
 		end
 
 		-- Sessions on the other servers declared with rex.host, listed as host/name.
@@ -240,9 +256,13 @@ rex.action({
 			end
 		end
 		local entry = entries[chosen] or { dir = home, session_id = local_id(chosen) }
+		-- Rex resolves a session id on the server a request arrives through, and the
+		-- app is a different client on each server. So calls for a remote session,
+		-- including the switch itself, go through its server and the app's client id there.
+		local call = entry.host and rex.server(entry.host).call or local_call
 		local target = entry.session_id
 		if not target then
-			local created = rex.call("session.create", {
+			local created = call("session.create", {
 				label = chosen,
 				initial_windows = {
 					{
@@ -258,9 +278,33 @@ rex.action({
 			target = created and created.session_id
 		end
 		if target then
-			mark_seen(target)
-			bump_recent(target)
-			rex.client.queue("session.select", { session_id = target })
+			mark_seen(call, target)
+			bump_recent(call, target)
+			if entry.host then
+				local label = local_call("client.inspect", { client_id = ctx.client_id }).client.info.label
+				local switched = false
+				for _, c in ipairs(call("client.list", {}).clients or {}) do
+					if c.info and c.info.kind == "app" and c.info.label == label then
+						call("client.perform", {
+							client_id = c.client_id,
+							action = "session.select",
+							args = { session_id = target },
+						})
+						switched = true
+					end
+				end
+				if not switched then
+					error("no app client labelled " .. label .. " is connected to " .. entry.host, 0)
+				end
+			elseif ctx.server then
+				cli_call("client.perform", {
+					client_id = ctx.client_id,
+					action = "session.select",
+					args = { session_id = target },
+				})
+			else
+				rex.client.queue("session.select", { session_id = target })
+			end
 		end
 	end,
 })
@@ -295,8 +339,8 @@ rex.action({
 			target = created and created.session_id
 		end
 		if target then
-			mark_seen(target)
-			bump_recent(target)
+			mark_seen(rex.call, target)
+			bump_recent(rex.call, target)
 			rex.client.queue("session.select", { session_id = target })
 		end
 	end,

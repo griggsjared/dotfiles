@@ -22,7 +22,7 @@ rtm() {
   [[ -n "$1" ]] && args+=("name=$1")
 
   if [[ -n "$client" ]]; then
-    rex -C "$client" "${args[@]}"
+    rex -C "$client" "${args[@]}" "client_id=$client"
   else
     rex "${args[@]}"
   fi

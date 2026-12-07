@@ -367,6 +367,20 @@ local function machine_rows(host, local_call)
 	return list
 end
 
+-- Drops the row for the session the picker was opened from, as tm leaves out
+-- the tmux session you're attached to. session_host is nil for this Mac.
+local function hide_current(list, session_id, session_host)
+	local kept = {}
+	for _, row in ipairs(list.candidates) do
+		local entry = list.entries[row.id]
+		if not (entry and entry.session_id == session_id and entry.host == session_host) then
+			table.insert(kept, row)
+		end
+	end
+	list.candidates = kept
+	return list
+end
+
 -- The row a picker chose on a machine, host being nil for this Mac: a listed
 -- row, or a name typed into the picker for a new session there.
 local function resolve(entries, row_id, host)
@@ -435,6 +449,8 @@ local function go_to(entry, client_id)
 	end
 end
 
+local POPUP_LABEL = "tm-picker"
+
 -- Shows host's rows (this Mac when nil) in fzf, in a floating terminal over
 -- session_id on session_host, the way tmux's display-popup runs tm. The
 -- terminal runs on session_host, so there it uses that machine's rex and calls
@@ -462,8 +478,24 @@ local function show_popup(session_id, session_host, host, candidates, client_id)
 	-- The flags and colours are FZF_DEFAULT_OPTS from ~/.zsh/fzf.zsh, which the
 	-- tmux popup inherits, plus the arguments tm passes to fzf.
 	local script = [[
-client=$1 rows=$2 back=$3 host=$4 session=$5 session_host=$6
+client=$1 rows=$2 back=$3 host=$4 session=$5 session_host=$6 title=$7
+[ -n "$title" ] && printf '\033]2;%s\007' "$title"
 export PATH="/opt/homebrew/bin:$HOME/.local/bin:$PATH"
+# Closes the popup once another pane or tab takes focus, so it can't be left
+# covering a pane. Focus changes arrive as session_view_changed, which a
+# script only hears while it runs, so this one lives as long as the popup.
+rex do -s "$session" -e '
+rex.on("session_view_changed", function()
+	local view = rex.call("session.view", { session_id = rex.session_id })
+	if not view then rex.stop(0) end
+	for _, window in ipairs(view.windows or {}) do
+		if window.window_id == view.active_window_id and window.focused_block_id ~= rex.args.popup then
+			rex.call("block.close", { session_id = rex.session_id, block_id = rex.args.popup })
+			rex.stop(0)
+		end
+	end
+end)' popup="$REX_BLOCK" >/dev/null 2>&1 &
+trap 'kill $! 2>/dev/null' EXIT
 if ! command -v fzf >/dev/null; then
 	printf 'fzf is not installed on this machine\nPress Enter to close'
 	read -r _
@@ -493,6 +525,20 @@ if [ -n "$sel" ]; then
 		{ printf '\nPress Enter to close'; read -r _; }
 fi
 ]]
+	-- A terminal with no title leaves the tab showing the window's name, so the
+	-- popup borrows the title of the pane it covers.
+	local title = ""
+	pcall(function()
+		local view = cli(session_host)("session.view", { session_id = session_id })
+		for _, window in ipairs(view.windows or {}) do
+			if window.window_id == view.active_window_id then
+				title = cli(session_host)("com.superlogical.terminal.title", {
+					session_id = session_id,
+					block_id = window.focused_block_id,
+				}).title or ""
+			end
+		end
+	end)
 	-- rex.call creates no layer when the CLI runs popup_select.
 	cli(session_host)("session.new_layer", {
 		session_id = session_id,
@@ -502,6 +548,7 @@ fi
 		layout = {
 			block = {
 				flavor = "com.superlogical.terminal.shell",
+				label = POPUP_LABEL,
 				options = {
 					shell = "none",
 					command = {
@@ -515,6 +562,7 @@ fi
 						host or "",
 						session_id,
 						session_host or "",
+						title,
 					},
 				},
 			},
@@ -526,13 +574,32 @@ end
 rex.action({
 	name = "pick_session",
 	title = "Pick a Session…",
-	description = "Lists the focused session's machine: the sessions in its ~/.config/tm/config.yaml, the directories under its smart directories and every running session. This Mac's list adds the sessions running on connected hosts and a row per host that opens its list; a host's list adds this Mac's running sessions and a row back to this Mac. A name that matches no row starts a new session on that machine. With a name argument, goes straight to the one session whose name or alias is exactly that or starts with it, and opens the picker when none or several match. client_id names the app client to switch when the CLI runs this, as rtm does.",
+	description = "Lists the focused session's machine: the sessions in its ~/.config/tm/config.yaml, the directories under its smart directories and every other running session. This Mac's list adds the sessions running on connected hosts and a row per host that opens its list; a host's list adds this Mac's running sessions and a row back to this Mac. A name that matches no row starts a new session on that machine. With a name argument, goes straight to the one session whose name or alias is exactly that or starts with it, and opens the picker when none or several match. client_id names the app client to switch when the CLI runs this, as rtm does. Run again while its popup is open, it closes the popup.",
 	args = { name = "string?", client_id = "string?" },
 	run = function(ctx, args)
 		-- rex.call is faster, but from a remote session it reaches that server.
 		local local_call = ctx.server and cli() or rex.call
 		local host = ctx.server
-		local list = machine_rows(host, local_call)
+
+		-- The shortcut closes a popup that is already open rather than stacking another.
+		if not args.name then
+			local session_call = ctx.server and cli(ctx.server) or rex.call
+			local view = session_call("session.view", { session_id = ctx.session_id }) or {}
+			for _, window in ipairs(view.windows or {}) do
+				for _, layer in ipairs(window.layers or {}) do
+					for _, block in ipairs(layer.blocks or {}) do
+						if block.label == POPUP_LABEL then
+							session_call(
+								"block.close",
+								{ session_id = ctx.session_id, block_id = block.block_id }
+							)
+							return
+						end
+					end
+				end
+			end
+		end
+		local list = hide_current(machine_rows(host, local_call), ctx.session_id, ctx.server)
 		if #list.candidates == 0 then
 			return
 		end
@@ -587,7 +654,7 @@ rex.action({
 			local machine = chosen:match("^@([^/]*)$")
 			if machine then
 				host = machine ~= "" and machine or nil
-				list = machine_rows(host, local_call)
+				list = hide_current(machine_rows(host, local_call), ctx.session_id, ctx.server)
 				chosen = nil
 			end
 		end
@@ -628,11 +695,11 @@ rex.action({
 		local machine = args.name:match("^@([^/]*)$")
 		if machine then
 			host = machine ~= "" and machine or nil
-			local list = machine_rows(host, rex.call)
+			local session_host = args.session_host ~= "" and args.session_host or nil
+			local list = hide_current(machine_rows(host, rex.call), args.session_id, session_host)
 			if not list.reached then
 				error(machine .. " could not be reached", 0)
 			end
-			local session_host = args.session_host ~= "" and args.session_host or nil
 			show_popup(args.session_id, session_host, host, list.candidates, args.client_id)
 			return
 		end

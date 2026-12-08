@@ -40,3 +40,10 @@ vim.opt.foldenable = true
 -- Spell checking (off by default)
 vim.opt.spelllang = "en_us"
 vim.opt.spell = false
+
+-- Remote copy via the terminal (OSC 52)
+if vim.fn.has("linux") == 1 and not (vim.env.DISPLAY or vim.env.WAYLAND_DISPLAY) then
+  local copy = require("vim.ui.clipboard.osc52").copy
+  local paste = function() return { vim.fn.split(vim.fn.getreg(""), "\n"), vim.fn.getregtype("") } end
+  vim.g.clipboard = { name = "OSC 52", copy = { ["+"] = copy("+"), ["*"] = copy("*") }, paste = { ["+"] = paste, ["*"] = paste } }
+end

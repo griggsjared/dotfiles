@@ -48,10 +48,17 @@ rex.bind("ctrl+a>right", "pane.focus", { direction = "right" })
 rex.bind("ctrl+a>up", "pane.focus", { direction = "up" })
 rex.bind("ctrl+a>down", "pane.focus", { direction = "down" })
 rex.bind("ctrl+a>a", "focus_next_pane")
-rex.bind("ctrl+a>alt+left", "pane.resize", { amount = 1, direction = "left" })
-rex.bind("ctrl+a>alt+right", "pane.resize", { amount = 1, direction = "right" })
-rex.bind("ctrl+a>alt+up", "pane.resize", { amount = 1, direction = "up" })
-rex.bind("ctrl+a>alt+down", "pane.resize", { amount = 1, direction = "down" })
+rex.bind("ctrl+a>alt+left", "resize_and_repeat", { direction = "left" })
+rex.bind("ctrl+a>alt+right", "resize_and_repeat", { direction = "right" })
+rex.bind("ctrl+a>alt+up", "resize_and_repeat", { direction = "up" })
+rex.bind("ctrl+a>alt+down", "resize_and_repeat", { direction = "down" })
+rex.mode("resize", { exclusive = true })
+rex.bind("resize/enter", "client.mode.exit")
+rex.bind("resize/escape", "client.mode.exit")
+rex.bind("resize/alt+left", "resize_and_repeat", { direction = "left", again = true })
+rex.bind("resize/alt+right", "resize_and_repeat", { direction = "right", again = true })
+rex.bind("resize/alt+up", "resize_and_repeat", { direction = "up", again = true })
+rex.bind("resize/alt+down", "resize_and_repeat", { direction = "down", again = true })
 rex.bind("ctrl+a>r", "client.config.reload")
 
 rex.mode("repeat", { exclusive = true })
@@ -155,6 +162,52 @@ rex.action({
 				options = { cwd = cwd },
 			}),
 		})
+	end,
+})
+
+-- tmux's bind -r keeps the key live without the prefix for repeat-time; Rex ends
+-- a key sequence after its last key and its modes have no timeout. So this
+-- resizes, enters the resize mode, and leaves it from outside once no resize
+-- has come for RESIZE_REPEAT_TIME. Config actions have no timers, hence the
+-- detached sleep.
+local RESIZE_REPEAT_TIME = 0.5
+local resize_timer
+
+rex.action({
+	name = "resize_and_repeat",
+	title = "Resize Pane and Keep Resizing",
+	description = "Resizes the focused pane; alt+arrows keep resizing until half a second passes without one.",
+	args = { direction = "string", again = "boolean?" },
+	run = function(ctx, args)
+		rex.client.queue("pane.resize", { amount = 1, direction = args.direction })
+		if not args.again then
+			rex.client.queue("client.mode.enter", { name = "resize" })
+		end
+		if resize_timer and resize_timer:running() then
+			resize_timer:kill()
+		end
+		-- ctx.client_id is the connection that ran the action, not the app showing the
+		-- mode; the app is the owner of the block the key went to.
+		local owner
+		local view = rex.call("session.view", { session_id = ctx.session_id })
+		for _, window in ipairs(view.windows or {}) do
+			for _, layer in ipairs(window.layers or {}) do
+				for _, block in ipairs(layer.blocks or {}) do
+					if block.block_id == ctx.block_id then
+						owner = block.owner
+					end
+				end
+			end
+		end
+		resize_timer = rex.exec.start({
+			"sh",
+			"-c",
+			'sleep "$1" && exec "$2" -C "$3" do client.mode.exit',
+			"sh",
+			tostring(RESIZE_REPEAT_TIME),
+			cli,
+			owner or ctx.client_id,
+		}, { detach = true, stdout = false, stderr = false })
 	end,
 })
 

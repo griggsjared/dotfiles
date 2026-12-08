@@ -6,6 +6,11 @@ if [ -d $HOME/go/bin ]; then
   export PATH=$HOME/go/bin:$PATH
 fi
 
+# Rust (rustup)
+if [ -d $HOME/.cargo/bin ]; then
+  export PATH=$HOME/.cargo/bin:$PATH
+fi
+
 # Ruby
 if [ -d "/opt/homebrew/opt/ruby/bin" ]; then
   export PATH=/opt/homebrew/opt/ruby/bin:$PATH

@@ -302,74 +302,34 @@ local function host_rows(host)
 end
 
 -- The picker's list for one machine, this Mac when host is nil. This Mac's list
--- adds, for each host, the sessions running there when the app is connected to
--- it (@host/label) and a row that opens its list (@host). A host's list adds
--- this Mac's running sessions (@/label) and a row back to this Mac (@) instead.
--- Returns a table shaped like host_rows'.
-local function machine_rows(host, local_call)
-	local list
+-- ends with a row per known host in connected (@host), or every known host when
+-- connected is nil; a host's list ends with a row back to this Mac (@).
+-- connected comes from the caller, which only knows it when the app ran the
+-- action. Returns a table shaped like host_rows'.
+local function machine_rows(host, local_call, connected)
 	if host then
-		list = host_rows(host)
-	else
-		local entries, candidates = session_rows(local_call)
-		list = { entries = entries, candidates = candidates, reached = true, fzf = true }
-	end
-	local at = 1
-	while list.candidates[at] and list.candidates[at].running do
-		at = at + 1
-	end
-
-	-- Puts machine's running sessions, with their status, after the list's own
-	-- running rows, and its row, which lists their names, at the end. machine is
-	-- nil for this Mac.
-	local function add_machine(machine, title, sessions)
-		local call = machine and cli(machine) or local_call
-		local labels = {}
-		for _, session in ipairs(sessions) do
-			local status_ok, status = pcall(program_status, call, session.session_id)
-			local id = "@" .. (machine or "") .. "/" .. session.label
-			-- No names, so a name given to pick_session only matches this machine.
-			list.entries[id] = {
-				host = machine,
-				label = session.label,
-				session_id = session.session_id,
-				names = {},
-			}
-			table.insert(list.candidates, at, {
-				id = id,
-				title = "• " .. session.label,
-				subtitle = machine or "This Mac",
-				icon = "server",
-				detail = status_ok and status or nil,
-				running = true,
-			})
-			at = at + 1
-			table.insert(labels, session.label)
-		end
-		table.insert(list.candidates, {
-			id = "@" .. (machine or ""),
-			title = title,
-			subtitle = #labels > 0 and ("• " .. table.concat(labels, ", ")) or "",
-			icon = "server",
-		})
-	end
-
-	if host then
-		local listed = local_call("session.list", {})
-		add_machine(nil, "‹ This Mac", (listed and listed.sessions) or {})
+		local list = host_rows(host)
+		table.insert(
+			list.candidates,
+			{ id = "@", title = "‹ This Mac", subtitle = "", icon = "server" }
+		)
 		return list
 	end
-	-- rex.servers() lists only the hosts the app is connected to, and is empty
-	-- when the CLI ran the action.
-	local running = {}
-	for _, label in ipairs(rex.servers()) do
-		local ok, reply = pcall(function()
-			return rex.server(label).call("session.list", {})
-		end)
-		running[label] = ok and reply and reply.sessions or {}
+	local entries, candidates = session_rows(local_call)
+	local list = { entries = entries, candidates = candidates, reached = true, fzf = true }
+	local wanted = {}
+	for _, label in ipairs(connected or {}) do
+		wanted[label] = true
 	end
 	for _, known in ipairs((cli()("hosts.list", {}) or {}).hosts or {}) do
-		add_machine(known.label, known.label .. " ›", running[known.label] or {})
+		if not connected or wanted[known.label] then
+			table.insert(list.candidates, {
+				id = "@" .. known.label,
+				title = known.label .. " ›",
+				subtitle = "",
+				icon = "server",
+			})
+		end
 	end
 	return list
 end
@@ -463,8 +423,8 @@ local POPUP_LABEL = "tm-picker"
 -- terminal runs on session_host, so there it uses that machine's rex and calls
 -- back to this Mac's tailnet address; with none, nothing opens and this returns
 -- false. shell = "none" keeps zsh's slow startup files out, so the script sets
--- PATH itself.
-local function show_popup(session_id, session_host, host, candidates, client_id)
+-- PATH itself. connected is passed on to popup_select.
+local function show_popup(session_id, session_host, host, candidates, client_id, connected)
 	local back
 	if session_host then
 		local https = (cli()("server.status", {}).tailscale or {}).https
@@ -528,7 +488,7 @@ fi
 if [ -n "$sel" ]; then
 	env -u REX_BLOCK -u REX_SESSION -u REX_CLIENT rex ${back:+-S "$back"} \
 		do popup_select name="$sel" client_id="$client" host="$host" \
-		session_id="$session" session_host="$session_host" ||
+		session_id="$session" session_host="$session_host" ${8+"servers=$8"} ||
 		{ printf '\nPress Enter to close'; read -r _; }
 fi
 ]]
@@ -546,6 +506,23 @@ fi
 			end
 		end
 	end)
+	local command = {
+		"sh",
+		"-c",
+		script,
+		"show_popup",
+		client_id or "",
+		table.concat(rows, "\n"),
+		back or "",
+		host or "",
+		session_id,
+		session_host or "",
+		title,
+	}
+	-- Left out rather than empty, so popup_select can tell "no hosts" from "not known".
+	if connected then
+		table.insert(command, table.concat(connected, "\n"))
+	end
 	-- rex.call creates no layer when the CLI runs popup_select.
 	cli(session_host)("session.new_layer", {
 		session_id = session_id,
@@ -558,19 +535,7 @@ fi
 				label = POPUP_LABEL,
 				options = {
 					shell = "none",
-					command = {
-						"sh",
-						"-c",
-						script,
-						"show_popup",
-						client_id or "",
-						table.concat(rows, "\n"),
-						back or "",
-						host or "",
-						session_id,
-						session_host or "",
-						title,
-					},
+					command = command,
 				},
 			},
 		},
@@ -581,12 +546,14 @@ end
 rex.action({
 	name = "pick_session",
 	title = "Pick a Session…",
-	description = "Lists the focused session's machine: the sessions in its ~/.config/tm/config.yaml, the directories under its smart directories and every other running session. This Mac's list adds the sessions running on connected hosts and a row per host that opens its list; a host's list adds this Mac's running sessions and a row back to this Mac. A name that matches no row starts a new session on that machine. With a name argument, goes straight to the one session whose name or alias is exactly that or starts with it, and opens the picker when none or several match. client_id names the app client to switch when the CLI runs this, as rtm does. Run again while its popup is open, it closes the popup.",
+	description = "Lists the focused session's machine: the sessions in its ~/.config/tm/config.yaml, the directories under its smart directories and every other running session. This Mac's list adds a row per host that opens its list; a host's list adds a row back to this Mac. A name that matches no row starts a new session on that machine. With a name argument, goes straight to the one session whose name or alias is exactly that or starts with it, and opens the picker when none or several match. client_id names the app client to switch when the CLI runs this, as rtm does. Run again while its popup is open, it closes the popup.",
 	args = { name = "string?", client_id = "string?" },
 	run = function(ctx, args)
 		-- rex.call is faster, but from a remote session it reaches that server.
 		local local_call = ctx.server and cli() or rex.call
 		local host = ctx.server
+		-- rtm runs this through the CLI, whose rex.servers() is not the app's connected hosts.
+		local connected = (ctx.origin == "key" or ctx.origin == "palette") and rex.servers() or nil
 
 		-- The shortcut closes a popup that is already open rather than stacking another.
 		if not args.name then
@@ -606,7 +573,7 @@ rex.action({
 				end
 			end
 		end
-		local list = hide_current(machine_rows(host, local_call), ctx.session_id, ctx.server)
+		local list = hide_current(machine_rows(host, local_call, connected), ctx.session_id, ctx.server)
 		if #list.candidates == 0 then
 			return
 		end
@@ -638,7 +605,7 @@ rex.action({
 			local client = local_call("client.inspect", { client_id = client_id }).client
 			if
 				client.info.platform ~= "ios"
-				and show_popup(ctx.session_id, ctx.server, host, list.candidates, client_id)
+				and show_popup(ctx.session_id, ctx.server, host, list.candidates, client_id, connected)
 			then
 				return
 			end
@@ -661,7 +628,7 @@ rex.action({
 			local machine = chosen:match("^@([^/]*)$")
 			if machine then
 				host = machine ~= "" and machine or nil
-				list = hide_current(machine_rows(host, local_call), ctx.session_id, ctx.server)
+				list = hide_current(machine_rows(host, local_call, connected), ctx.session_id, ctx.server)
 				chosen = nil
 			end
 		end
@@ -683,31 +650,34 @@ rex.action({
 rex.action({
 	name = "popup_select",
 	title = "Go to a Session Row (popup)",
-	description = "Opens the row with exactly this id from host's list (this Mac when empty), as picking it in Pick a Session… would, and switches the client given by client_id. A machine's row reopens the popup on that machine's list, in session_id on session_host. The popup picker calls it with the row you chose.",
+	description = "Opens the row with exactly this id from host's list (this Mac when empty), as picking it in Pick a Session… would, and switches the client given by client_id. A machine's row reopens the popup on that machine's list, in session_id on session_host. servers, one host label per line, limits which hosts that list shows; without it, every known host shows. The popup picker calls it with the row you chose.",
 	args = {
 		name = "string",
 		client_id = "string?",
 		host = "string?",
 		session_id = "string?",
 		session_host = "string?",
+		servers = "string?",
 	},
 	run = function(_, args)
 		local host = args.host ~= "" and args.host or nil
-		-- The CLI has no host connections to list these rows again, so the id says it all.
-		local remote, label = args.name:match("^@([^/]*)/(.+)$")
-		if remote then
-			go_to({ host = remote ~= "" and remote or nil, label = label }, args.client_id)
-			return
+		local connected
+		if args.servers then
+			connected = {}
+			for label in args.servers:gmatch("[^\n]+") do
+				table.insert(connected, label)
+			end
 		end
 		local machine = args.name:match("^@([^/]*)$")
 		if machine then
 			host = machine ~= "" and machine or nil
 			local session_host = args.session_host ~= "" and args.session_host or nil
-			local list = hide_current(machine_rows(host, rex.call), args.session_id, session_host)
+			local list =
+				hide_current(machine_rows(host, rex.call, connected), args.session_id, session_host)
 			if not list.reached then
 				error(machine .. " could not be reached", 0)
 			end
-			show_popup(args.session_id, session_host, host, list.candidates, args.client_id)
+			show_popup(args.session_id, session_host, host, list.candidates, args.client_id, connected)
 			return
 		end
 		go_to(resolve(machine_rows(host, rex.call).entries, args.name, host), args.client_id)

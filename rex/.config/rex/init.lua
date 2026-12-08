@@ -39,6 +39,8 @@ rex.bind("ctrl+a>8", "client.tab.goto", { index = 8 })
 rex.bind("ctrl+a>9", "client.tab.goto", { index = 9 })
 rex.bind("ctrl+a>v", "pane.split", { direction = "right" })
 rex.bind("ctrl+a>s", "pane.split", { direction = "down" })
+rex.bind("ctrl+a>shift+s", "split_full", { direction = "down" })
+rex.bind("ctrl+a>shift+v", "split_full", { direction = "right" })
 rex.bind("ctrl+a>x", "kill_pane")
 rex.bind("ctrl+a>d", "default_session") -- tmux's detach; Rex has none, so go to the home session
 rex.bind("ctrl+a>left", "pane.focus", { direction = "left" })
@@ -100,6 +102,48 @@ rex.action({
 			end
 		end
 		rex.client.queue("pane.close")
+	end,
+})
+
+-- pane.split only splits the focused pane; this follows tmux's split-window -f.
+-- Anchoring the layer's top split puts the old layout on one side and the new
+-- pane on the other, spanning the whole tab.
+rex.action({
+	name = "split_full",
+	title = "Split Full Width or Height",
+	description = "Opens a pane below or to the right of every pane in the tab, in the focused pane's directory.",
+	args = { direction = "string" },
+	run = function(ctx, args)
+		local view = rex.call("session.view", { session_id = ctx.session_id })
+		local layer
+		for _, window in ipairs(view.windows or {}) do
+			for _, candidate in ipairs(window.layers or {}) do
+				for _, block in ipairs(candidate.blocks or {}) do
+					if block.block_id == ctx.block_id then
+						layer = candidate
+					end
+				end
+			end
+		end
+		local top = layer and layer.layout and layer.layout.split
+		-- pwd is empty until the shell reports it, so fall back to the running program's.
+		local terminal = "com.superlogical.terminal"
+		local cwd = (rex.block.call(terminal, "pwd", { block_id = ctx.block_id }) or {}).pwd
+		if not cwd or cwd == "" then
+			local process = rex.block.call(terminal, "process", { block_id = ctx.block_id }) or {}
+			cwd = process.foreground and process.foreground.cwd
+		end
+		rex.call("session.new_split", {
+			session_id = ctx.session_id,
+			anchor_id = top and top.split_id or ctx.block_id,
+			direction = args.direction == "right" and "horizontal" or "vertical",
+			side = "after",
+			focus = true,
+			layout = rex.layout.block({
+				flavor = "com.superlogical.terminal.shell",
+				options = { cwd = cwd },
+			}),
+		})
 	end,
 })
 

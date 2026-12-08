@@ -1,19 +1,13 @@
-# PHP development - Valet aliases and artisan completions
+# PHP development - Composer global bin and artisan completions
 
 # Composer global bin
 if [ -d $HOME/.composer/vendor/bin ]; then
   export PATH=$PATH:$HOME/.composer/vendor/bin
 fi
 
-# Valet aliases
-if [[ "$OSTYPE" == darwin* ]]; then
-  alias php='valet php'
-  alias composer='valet composer'
-fi
-
 # Cached artisan completions (overrides stock _artisan from zsh-completions)
 # Rebuilt only when composer.lock, console routes or commands change, or after a day,
-# because booting artisan (through valet) is what makes completion lag
+# because booting artisan is what makes completion lag
 _artisan () {
     [[ -f artisan ]] || return
 

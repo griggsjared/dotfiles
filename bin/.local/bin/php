@@ -1,0 +1,121 @@
+#!/bin/sh
+# Pick the PHP build for the current project, first match wins:
+#   1. $PHP_VERSION, e.g. PHP_VERSION=8.2 php ...
+#   2. the enclosing Valet site's isolated version (valet isolate php@8.4)
+#   3. the nearest .valetrc or .valetphprc
+#   4. the nearest .php-version
+#   5. Homebrew's linked php, otherwise the newest build under ~/.local/php
+
+set -u
+
+VALET_CONFIG="$HOME/.config/valet"
+
+# 84, php@8.4, 8.4 and 8.4.13 all become 8.4.
+normalize() {
+	v=${1#php@}
+	v=${v#php}
+	case "$v" in
+	[0-9][0-9]) v="${v%?}.${v#?}" ;;
+	esac
+	printf '%s\n' "$v" | grep -oE '^[0-9]+\.[0-9]+'
+}
+
+path_for() {
+	for candidate in \
+		"$HOME/.local/php/$1/php" \
+		"/opt/homebrew/opt/php@$1/bin/php" \
+		"/usr/local/opt/php@$1/bin/php"; do
+		if [ -x "$candidate" ]; then
+			printf '%s\n' "$candidate"
+			return 0
+		fi
+	done
+	return 1
+}
+
+find_up() {
+	scan_dir=$(pwd -P)
+	while :; do
+		if [ -f "$scan_dir/$1" ]; then
+			printf '%s\n' "$scan_dir/$1"
+			return 0
+		fi
+		[ "$scan_dir" = / ] && return 1
+		scan_dir=${scan_dir%/*}
+		[ -z "$scan_dir" ] && scan_dir=/
+	done
+}
+
+# Valet marks isolation on the first line of the site's nginx config,
+# e.g. "# ISOLATED_PHP_VERSION=84".
+valet_isolated() {
+	[ -d "$VALET_CONFIG/Sites" ] || return 1
+	here=$(pwd -P)
+	best=""
+	best_len=0
+	for link in "$VALET_CONFIG/Sites"/*; do
+		target=$(cd "$link" 2>/dev/null && pwd -P) || continue
+		case "$here/" in
+		"$target"/*) ;;
+		*) continue ;;
+		esac
+		# The deepest site wins when one project sits inside another.
+		if [ "${#target}" -gt "$best_len" ]; then
+			best=${link##*/}
+			best_len=${#target}
+		fi
+	done
+	[ -n "$best" ] || return 1
+	for conf in "$VALET_CONFIG/Nginx/$best".*; do
+		[ -f "$conf" ] || continue
+		line=$(head -n1 "$conf")
+		case "$line" in
+		"# ISOLATED_PHP_VERSION="*)
+			printf '%s\n' "${line#*=}"
+			return 0
+			;;
+		esac
+	done
+	return 1
+}
+
+default_php() {
+	for candidate in /opt/homebrew/bin/php /usr/local/bin/php; do
+		if [ -x "$candidate" ]; then
+			printf '%s\n' "$candidate"
+			return 0
+		fi
+	done
+	newest=$(for candidate in "$HOME"/.local/php/*/php; do
+		[ -x "$candidate" ] && printf '%s\n' "$candidate"
+	done | sort -V | tail -n1)
+	[ -n "$newest" ] && printf '%s\n' "$newest"
+}
+
+request="${PHP_VERSION:-}"
+[ -z "$request" ] && request=$(valet_isolated)
+if [ -z "$request" ] && file=$(find_up .valetrc); then
+	request=$(grep -E '^php=' "$file" | head -n1 | cut -d= -f2)
+fi
+if [ -z "$request" ] && file=$(find_up .valetphprc); then
+	request=$(head -n1 "$file")
+fi
+if [ -z "$request" ] && file=$(find_up .php-version); then
+	request=$(head -n1 "$file")
+fi
+request=$(printf '%s' "$request" | tr -d '[:space:]')
+
+binary=""
+[ -n "$request" ] && binary=$(path_for "$(normalize "$request")")
+if [ -z "$binary" ]; then
+	binary=$(default_php)
+	if [ -n "$request" ] && [ -n "$binary" ]; then
+		printf 'php: %s is not installed, using %s\n' "$request" "$binary" >&2
+	fi
+fi
+
+if [ -z "$binary" ]; then
+	printf 'php: no PHP builds found under ~/.local/php or Homebrew\n' >&2
+	exit 127
+fi
+exec "$binary" "$@"

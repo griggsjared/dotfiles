@@ -47,6 +47,7 @@ rex.bind("ctrl+a>left", "pane.focus", { direction = "left" })
 rex.bind("ctrl+a>right", "pane.focus", { direction = "right" })
 rex.bind("ctrl+a>up", "pane.focus", { direction = "up" })
 rex.bind("ctrl+a>down", "pane.focus", { direction = "down" })
+rex.bind("ctrl+a>a", "focus_next_pane")
 rex.bind("ctrl+a>alt+left", "pane.resize", { amount = 1, direction = "left" })
 rex.bind("ctrl+a>alt+right", "pane.resize", { amount = 1, direction = "right" })
 rex.bind("ctrl+a>alt+up", "pane.resize", { amount = 1, direction = "up" })
@@ -102,6 +103,16 @@ rex.action({
 			end
 		end
 		rex.client.queue("pane.close")
+	end,
+})
+
+-- pane.focus only takes a direction; this follows tmux's select-pane -t :.+
+rex.action({
+	name = "focus_next_pane",
+	title = "Focus Next Pane",
+	description = "Moves focus to the next pane in the tab, wrapping from the last to the first.",
+	run = function(ctx)
+		rex.call("session.focus_next_pane", { session_id = ctx.session_id, wrap = true })
 	end,
 })
 

@@ -278,7 +278,7 @@ local keys = {
 		desc = "Sidekick cycle CLIs",
 	},
 	{
-		"<leader>cq",
+		"<leader>aq",
 		function()
 			require("sidekick.cli").prompt({
 				cb = function(_, text)
@@ -292,14 +292,14 @@ local keys = {
 		mode = { "n", "v" },
 	},
 	{
-		"<leader>cc",
+		"<leader>aa",
 		function()
 			open_cli()
 		end,
 		desc = "Sidekick open CLI",
 	},
 	{
-		"<leader>ct",
+		"<leader>at",
 		function()
 			send_local("{this}")
 		end,
@@ -307,14 +307,14 @@ local keys = {
 		mode = { "x", "n" },
 	},
 	{
-		"<leader>cf",
+		"<leader>af",
 		function()
 			send_local("{file}")
 		end,
 		desc = "Sidekick send file to CLI",
 	},
 	{
-		"<leader>cv",
+		"<leader>av",
 		function()
 			send_local("{selection}")
 		end,

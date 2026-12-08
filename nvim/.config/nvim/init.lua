@@ -17,6 +17,7 @@ require("config.options")
 require("config.keymaps")
 require("config.autocmds")
 require("config.program_status")
+require("config.agents")
 
 require("lazy").setup("plugins", {
 	ui = {

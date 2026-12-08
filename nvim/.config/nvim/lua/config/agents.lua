@@ -1,6 +1,6 @@
 -- Coding agents in multiplexer panes next to Neovim. The multiplexer already
 -- tracks the panes and what runs in them, so nothing here keeps its own list.
--- Pickers and sends cover agents in Neovim's session and project, never other
+-- Pickers and sends cover agents in Neovim's session, never other
 -- sessions.
 --
 -- Each backend provides:
@@ -408,23 +408,6 @@ local function session_label(agent)
 	return table.concat(kept, " - ")
 end
 
--- The git repo holding dir, or dir itself outside a repo. Links are resolved
--- because the same folder can be reported both ways, such as /tmp and
--- /private/tmp on macOS.
-local function project_root(dir)
-	dir = vim.fn.resolve(dir)
-	return vim.fs.root(dir, ".git") or dir
-end
-
--- Only agents working in Neovim's project, so the folder needn't be shown. An
--- agent whose folder the multiplexer can't report is kept rather than hidden.
-local function in_project(agents)
-	local root = project_root(vim.fn.getcwd())
-	return vim.tbl_filter(function(agent)
-		return not agent.cwd or agent.cwd == "" or project_root(agent.cwd) == root
-	end, agents)
-end
-
 local function format_agent(agent)
 	local label = session_label(agent)
 	local labelled = label ~= "" and ("%s: %s"):format(agent.name, label) or agent.name
@@ -443,9 +426,9 @@ local function send(text)
 			mux.focus(agent)
 		end
 	end
-	local agents = in_project(mux.list())
+	local agents = mux.list()
 	if #agents == 0 then
-		vim.notify("No agent for this project in this session", vim.log.levels.WARN)
+		vim.notify("No agent in this session", vim.log.levels.WARN)
 	elseif #agents == 1 then
 		deliver(agents[1])
 	else
@@ -460,14 +443,12 @@ local function open_agent()
 	if not mux then
 		return
 	end
-	local agents = mux.list()
-	local items = in_project(agents)
+	local items = mux.list()
 	-- A new agent stacks under the agents beside Neovim, which both multiplexers
 	-- list in layout order: the right column when it has any, else the left.
-	-- Agents anywhere else never get split. The column is what's on screen, so
-	-- it counts agents from other projects too.
+	-- Agents anywhere else never get split.
 	local columns = { left = {}, right = {} }
-	for _, agent in ipairs(agents) do
+	for _, agent in ipairs(items) do
 		if agent.side then
 			table.insert(columns[agent.side], agent.id)
 		end

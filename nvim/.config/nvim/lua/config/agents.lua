@@ -235,7 +235,8 @@ function rex.start(tool, cwd, stack)
 	})
 end
 
--- Pasted, not typed: typing "@" opens pi's file picker.
+-- Pasted, not typed: typing "@" opens pi's file picker. Older Rex servers,
+-- such as on remote hosts, lack input, so the paste is spelled out for write.
 function rex.send(id, text)
 	return run({
 		"rex",
@@ -245,6 +246,14 @@ function rex.send(id, text)
 		id,
 		"input",
 		vim.json.encode({ parts = { { paste = text } } }),
+	}, false) ~= nil or run({
+		"rex",
+		"block",
+		"call",
+		"-b",
+		id,
+		"write",
+		vim.json.encode({ data = "\27[200~" .. text .. "\27[201~" }),
 	}) ~= nil
 end
 

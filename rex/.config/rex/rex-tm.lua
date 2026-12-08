@@ -325,7 +325,7 @@ local function machine_rows(host, local_call, connected)
 		if not connected or wanted[known.label] then
 			table.insert(list.candidates, {
 				id = "@" .. known.label,
-				title = known.label .. " ›",
+				title = "remote: " .. known.label .. " ›",
 				subtitle = "",
 				icon = "server",
 			})

@@ -77,7 +77,14 @@ end
 -- Higher rank means the session needs you sooner; idle records are not worth showing.
 -- Pickers only accept a fixed set of icon names, so the symbol goes in the text.
 local STATE_RANK = { blocked = 4, error = 3, working = 2, done = 1 }
-local STATE_SYMBOL = { blocked = "🔔", error = "❌", working = "⏳", done = "✅" }
+-- Nerd Font glyphs: nf-md-bell_ring, close, progress_clock, check,
+-- as UTF-8 bytes because Rex's Lua 5.1 has no \u{} escape.
+local STATE_SYMBOL = {
+	blocked = "\243\176\130\158",
+	error = "\243\176\133\150",
+	working = "\243\176\166\150",
+	done = "\243\176\132\172",
+}
 
 -- Done and error results count as seen once you switch to the session from here, so
 -- they stop showing until the program reports again. Rex does not share the seen state
@@ -125,7 +132,7 @@ local function bump_recent(call, session_id)
 	end
 end
 
--- The most urgent unseen status any program in the session reports, such as "✅ pi".
+-- The most urgent unseen status any program in the session reports, such as "<check glyph> pi".
 local function program_status(call, session_id)
 	local best, best_rank = nil, 0
 	for _, item in ipairs(session_records(call, session_id)) do

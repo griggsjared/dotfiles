@@ -175,7 +175,8 @@ check_drift() {
 	if load_brew; then
 		brew bundle check --verbose --file="$DOTFILES/Brewfile"
 		echo "Installed but not in the Brewfile (brew bundle cleanup --force removes them):"
-		brew bundle cleanup --file="$DOTFILES/Brewfile"
+		# Without a terminal on stdin it lists them instead of offering to remove them.
+		brew bundle cleanup --file="$DOTFILES/Brewfile" </dev/null
 	else
 		echo "  ! Homebrew not installed"
 	fi

@@ -16,6 +16,14 @@
 --   focus(agent)       show the agent's tab and move focus to its pane
 
 local TOOLS = { "pi", "claude", "opencode", "codex", "cursor-agent" }
+-- NVIM_AGENT_CLIS="pi,claude" limits which tools the picker offers to start.
+-- Running agents of any tool still show, so they can be focused.
+if vim.env.NVIM_AGENT_CLIS and vim.env.NVIM_AGENT_CLIS ~= "" then
+	local allowed = vim.split(vim.trim(vim.env.NVIM_AGENT_CLIS), "%s*,%s*")
+	TOOLS = vim.tbl_filter(function(tool)
+		return vim.tbl_contains(allowed, tool)
+	end, TOOLS)
+end
 -- Program-status apps and process or command names, mapped to the tool shown
 -- in the picker. Claude runs as a versioned binary such as 2.1.339 and cursor's
 -- agent as node, so their launch names matter too.

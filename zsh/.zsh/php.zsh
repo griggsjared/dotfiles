@@ -1,5 +1,9 @@
 # PHP development - Composer global bin and artisan completions
 
+# One Composer home on every machine; unset, Composer picks ~/.config/composer
+# whenever that exists, splitting auth and global packages across two places.
+export COMPOSER_HOME=$HOME/.composer
+
 # Composer global bin
 if [ -d $HOME/.composer/vendor/bin ]; then
   export PATH=$PATH:$HOME/.composer/vendor/bin

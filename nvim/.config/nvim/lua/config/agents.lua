@@ -531,14 +531,29 @@ local function reference()
 	return ("@%s :L%d:C%d"):format(path, cursor[1], cursor[2] + 1)
 end
 
+-- Lists such as Trouble or quickfix have no file to point at, so their selected
+-- text, or the line under the cursor, goes as it is.
+local function buffer_text()
+	local mode = vim.fn.mode()
+	local lines
+	if mode == "v" or mode == "V" or mode == "\022" then
+		lines = vim.fn.getregion(vim.fn.getpos("v"), vim.fn.getpos("."), { type = mode })
+	else
+		lines = { vim.api.nvim_get_current_line() }
+	end
+	local text = vim.trim(table.concat(lines, "\n"))
+	return text ~= "" and text or nil
+end
+
 vim.keymap.set("n", "<leader>cc", open_agent, { desc = "Open agent" })
 vim.keymap.set({ "n", "x" }, "<leader>ct", function()
-	local ref = reference()
-	if ref then
+	local ref = vim.bo.buftype == "" and reference()
+	local text = ref and (ref .. " ") or buffer_text()
+	if text then
 		vim.cmd("normal! \27")
-		send(ref .. " ")
+		send(text)
 	end
-end, { desc = "Send reference to agent" })
+end, { desc = "Send reference or text to agent" })
 vim.keymap.set("n", "<leader>cf", function()
 	local path = file_path()
 	if path then

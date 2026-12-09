@@ -168,8 +168,6 @@ local keys = {
 					input = {
 						keys = {
 							["dd"] = { "bufdelete", mode = { "n" } },
-							["tu"] = { "transfer_up", mode = { "n" } },
-							["td"] = { "transfer_down", mode = { "n" } },
 						},
 					},
 				},
@@ -247,8 +245,6 @@ local keys = {
 				win = {
 					input = {
 						keys = {
-							["tu"] = { "transfer_up", mode = { "n" } },
-							["td"] = { "transfer_down", mode = { "n" } },
 							["<c-d>"] = { "git_diff_open", mode = { "n", "i" } },
 						},
 					},
@@ -426,12 +422,6 @@ return {
 						end
 						require("gitsigns").diffthis(base, { vertical = true })
 					end)
-				end,
-				transfer_up = function(_, item)
-					vim.cmd.TransferUpload(item.file)
-				end,
-				transfer_down = function(_, item)
-					vim.cmd.TransferDownload(item.file)
 				end,
 			},
 			formatters = {

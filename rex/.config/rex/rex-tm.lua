@@ -52,7 +52,7 @@ else
 	REX_BIN = "rex"
 end
 
--- Which picker pick_session opens: "ui" for Rex's own list, "tui" for the fzf
+-- Which picker tm opens: "ui" for Rex's own list, "tui" for the fzf
 -- popup. The setting is tm's config file, and TM_PICKER overrides it, as tm's
 -- own environment variables override its config.
 local function picker()
@@ -423,7 +423,7 @@ local POPUP_LABEL = "tm-picker"
 -- terminal runs on session_host, so there it uses that machine's rex and calls
 -- back to this Mac's tailnet address; with none, nothing opens and this returns
 -- false. The script runs through the login shell, whose profile puts fzf and rex
--- on PATH. connected is passed on to popup_select.
+-- on PATH. connected is passed on to tm_popup_select.
 local function show_popup(session_id, session_host, host, candidates, client_id, connected)
 	local back
 	if session_host then
@@ -486,7 +486,7 @@ if [ "$(printf '%s\n' "$out" | sed -n 2p)" = alt-enter ] || [ -z "$sel" ]; then
 fi
 if [ -n "$sel" ]; then
 	env -u REX_BLOCK -u REX_SESSION -u REX_CLIENT rex ${back:+-S "$back"} \
-		do popup_select name="$sel" client_id="$client" host="$host" \
+		do tm_popup_select name="$sel" client_id="$client" host="$host" \
 		session_id="$session" session_host="$session_host" ${8+"servers=$8"} ||
 		{ printf '\nPress Enter to close'; read -r _; }
 fi
@@ -506,8 +506,8 @@ fi
 		end
 	end)
 	local command = {
-		"sh",
-		"-c",
+		os.getenv("SHELL") or "sh",
+		"-lc",
 		script,
 		"show_popup",
 		client_id or "",
@@ -518,11 +518,11 @@ fi
 		session_host or "",
 		title,
 	}
-	-- Left out rather than empty, so popup_select can tell "no hosts" from "not known".
+	-- Left out rather than empty, so tm_popup_select can tell "no hosts" from "not known".
 	if connected then
 		table.insert(command, table.concat(connected, "\n"))
 	end
-	-- rex.call creates no layer when the CLI runs popup_select.
+	-- rex.call creates no layer when the CLI runs tm_popup_select.
 	cli(session_host)("session.new_layer", {
 		session_id = session_id,
 		-- Centred, and smaller than tmux's 60%×40%, since Rex's window is the whole screen.
@@ -542,8 +542,8 @@ fi
 end
 
 rex.action({
-	name = "pick_session",
-	title = "Pick a Session…",
+	name = "tm",
+	title = "tm",
 	description = "Lists the focused session's machine: the sessions in its ~/.config/tm/config.yaml, the directories under its smart directories and every other running session. This Mac's list adds a row per host that opens its list; a host's list adds a row back to this Mac. A name that matches no row starts a new session on that machine. With a name argument, goes straight to the one session whose name or alias is exactly that or starts with it, and opens the picker when none or several match. client_id names the app client to switch when the CLI runs this, as rtm does. Run again while its popup is open, it closes the popup.",
 	args = { name = "string?", client_id = "string?" },
 	run = function(ctx, args)
@@ -635,10 +635,17 @@ rex.action({
 })
 
 rex.action({
-	name = "default_session",
-	title = "Go to My Session",
-	description = "Switches to the session named home, creating it in your home directory if it isn't running.",
+	name = "tm_default_session",
+	title = "tm: Go to Previous Session",
+	description = "Switches to the most recently used other session, falling back to a session named home in your home directory, created if none is running.",
 	run = function(ctx)
+		local listed = cli()("session.list", {}) or {}
+		for _, session in ipairs(listed.sessions or {}) do
+			if session.session_id ~= ctx.session_id then
+				go_to({ label = session.label, session_id = session.session_id }, ctx.client_id)
+				return
+			end
+		end
 		go_to({ label = "home", dir = home }, ctx.client_id)
 	end,
 })
@@ -646,9 +653,9 @@ rex.action({
 -- The second half of the popup: the CLI script hands back the row it chose,
 -- since the action that opened the layer has already returned.
 rex.action({
-	name = "popup_select",
-	title = "Go to a Session Row (popup)",
-	description = "Opens the row with exactly this id from host's list (this Mac when empty), as picking it in Pick a Session… would, and switches the client given by client_id. A machine's row reopens the popup on that machine's list, in session_id on session_host. servers, one host label per line, limits which hosts that list shows; without it, every known host shows. The popup picker calls it with the row you chose.",
+	name = "tm_popup_select",
+	title = "tm: Go to a Session Row (popup)",
+	description = "Opens the row with exactly this id from host's list (this Mac when empty), as picking it in tm would, and switches the client given by client_id. A machine's row reopens the popup on that machine's list, in session_id on session_host. servers, one host label per line, limits which hosts that list shows; without it, every known host shows. The popup picker calls it with the row you chose.",
 	args = {
 		name = "string",
 		client_id = "string?",
@@ -684,8 +691,8 @@ rex.action({
 
 rex.action({
 	name = "tm_rows",
-	title = "List Session Rows",
-	description = "Returns this machine's Pick a Session… rows, with each row's label, directory and running session id, and whether fzf is installed, for a picker on another machine.",
+	title = "tm: List Session Rows",
+	description = "Returns this machine's tm rows, with each row's label, directory and running session id, and whether fzf is installed, for a picker on another machine.",
 	run = function()
 		local entries, candidates = session_rows(rex.call)
 		for _, row in ipairs(candidates) do

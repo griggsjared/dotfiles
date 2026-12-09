@@ -1,6 +1,6 @@
 -- cmd+k keeps Rex's session picker; ctrl+a>o opens the tm-style picker in rex-tm.lua.
 rex.bind("shift+cmd+k", "com.superlogical.terminal.clear")
-rex.bind("ctrl+a>o", "pick_session")
+rex.bind("ctrl+a>o", "tm")
 rex.bind("ctrl+a>m", "client.palette.toggle")
 
 -- Renames the session Rex creates for itself to "home".
@@ -39,25 +39,25 @@ rex.bind("ctrl+a>8", "client.tab.goto", { index = 8 })
 rex.bind("ctrl+a>9", "client.tab.goto", { index = 9 })
 rex.bind("ctrl+a>v", "pane.split", { direction = "right" })
 rex.bind("ctrl+a>s", "pane.split", { direction = "down" })
-rex.bind("ctrl+a>shift+s", "split_full", { direction = "down" })
-rex.bind("ctrl+a>shift+v", "split_full", { direction = "right" })
-rex.bind("ctrl+a>x", "kill_pane")
-rex.bind("ctrl+a>d", "default_session") -- tmux's detach; Rex has none, so go to the home session
+rex.bind("ctrl+a>shift+s", "tm_split_full", { direction = "down" })
+rex.bind("ctrl+a>shift+v", "tm_split_full", { direction = "right" })
+rex.bind("ctrl+a>x", "tm_kill_pane")
+rex.bind("ctrl+a>d", "tm_default_session") -- Tmux's detach: go to the previous session, leaving this one running
 rex.bind("ctrl+a>left", "pane.focus", { direction = "left" })
 rex.bind("ctrl+a>right", "pane.focus", { direction = "right" })
 rex.bind("ctrl+a>up", "pane.focus", { direction = "up" })
 rex.bind("ctrl+a>down", "pane.focus", { direction = "down" })
-rex.bind("ctrl+a>a", "focus_next_pane")
+rex.bind("ctrl+a>a", "tm_focus_next_pane")
 rex.bind("ctrl+a>shift+left", "pane.move.left")
 rex.bind("ctrl+a>shift+right", "pane.move.right")
 rex.bind("ctrl+a>shift+up", "pane.move.up")
 rex.bind("ctrl+a>shift+down", "pane.move.down")
 rex.bind("ctrl+a>z", "pane.zoom")
 rex.bind("ctrl+a>=", "pane.balance")
-rex.bind("ctrl+a>alt+left", "resize_and_repeat", { direction = "left" })
-rex.bind("ctrl+a>alt+right", "resize_and_repeat", { direction = "right" })
-rex.bind("ctrl+a>alt+up", "resize_and_repeat", { direction = "up" })
-rex.bind("ctrl+a>alt+down", "resize_and_repeat", { direction = "down" })
+rex.bind("ctrl+a>alt+left", "tm_resize_and_repeat", { direction = "left" })
+rex.bind("ctrl+a>alt+right", "tm_resize_and_repeat", { direction = "right" })
+rex.bind("ctrl+a>alt+up", "tm_resize_and_repeat", { direction = "up" })
+rex.bind("ctrl+a>alt+down", "tm_resize_and_repeat", { direction = "down" })
 rex.bind("ctrl+a>r", "client.config.reload")
 
 rex.mode("repeat", { exclusive = true })
@@ -72,15 +72,15 @@ rex.bind("repeat/alt+down", "pane.resize", { amount = 1, direction = "down" })
 require("rex-tm")
 
 -- pane.close refuses the last pane in a tab. This follows tmux's kill-pane, and
--- lands on the home session where tmux would detach.
+-- lands on the previous session, where tmux would detach.
 rex.action({
-	name = "kill_pane",
-	title = "Kill Pane",
-	description = "Closes the focused pane, its tab if it was the last pane, and its session if it was the last tab, landing on the home session.",
+	name = "tm_kill_pane",
+	title = "tm: Kill Pane",
+	description = "Closes the focused pane, its tab if it was the last pane, and its session if it was the last tab, landing on the previous session, or a new home session if there is none.",
 	run = function(ctx)
 		-- The app closes panes and tabs itself; closing them from here leaves it
 		-- reporting that the session is gone. A session is only destroyed here once
-		-- the app has left it for home.
+		-- the app has left it for another session.
 		local view = rex.call("session.view", { session_id = ctx.session_id })
 		local windows = view.windows or {}
 		for _, window in ipairs(windows) do
@@ -100,7 +100,7 @@ rex.action({
 				if (view.label or ""):lower() == "home" then
 					rex.call("session.set_label", { session_id = ctx.session_id, label = "closing" })
 				end
-				local _, err = rex.invoke("default_session")
+				local _, err = rex.invoke("tm_default_session")
 				if err ~= nil then
 					error(err, 0)
 				end
@@ -114,8 +114,8 @@ rex.action({
 
 -- pane.focus only takes a direction; this follows tmux's select-pane -t :.+
 rex.action({
-	name = "focus_next_pane",
-	title = "Focus Next Pane",
+	name = "tm_focus_next_pane",
+	title = "tm: Focus Next Pane",
 	description = "Moves focus to the next pane in the tab, wrapping from the last to the first.",
 	run = function(ctx)
 		rex.call("session.focus_next_pane", { session_id = ctx.session_id, wrap = true })
@@ -126,8 +126,8 @@ rex.action({
 -- Anchoring the layer's top split puts the old layout on one side and the new
 -- pane on the other, spanning the whole tab.
 rex.action({
-	name = "split_full",
-	title = "Split Full Width or Height",
+	name = "tm_split_full",
+	title = "tm: Split Full Width or Height",
 	description = "Opens a pane below or to the right of every pane in the tab, in the focused pane's directory.",
 	args = { direction = "string" },
 	run = function(ctx, args)
@@ -168,8 +168,8 @@ rex.action({
 -- after its last key. So this resizes once and stays in repeat mode, where
 -- alt+arrows keep resizing until Esc or Enter.
 rex.action({
-	name = "resize_and_repeat",
-	title = "Resize Pane and Keep Resizing",
+	name = "tm_resize_and_repeat",
+	title = "tm: Resize Pane and Keep Resizing",
 	description = "Resizes the focused pane; alt+arrows keep resizing until Esc or Enter.",
 	args = { direction = "string" },
 	run = function(_, args)

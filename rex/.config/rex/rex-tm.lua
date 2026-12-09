@@ -422,8 +422,8 @@ local POPUP_LABEL = "tm-picker"
 -- session_id on session_host, the way tmux's display-popup runs tm. The
 -- terminal runs on session_host, so there it uses that machine's rex and calls
 -- back to this Mac's tailnet address; with none, nothing opens and this returns
--- false. shell = "none" keeps zsh's slow startup files out, so the script sets
--- PATH itself. connected is passed on to popup_select.
+-- false. The script runs through the login shell, whose profile puts fzf and rex
+-- on PATH. connected is passed on to popup_select.
 local function show_popup(session_id, session_host, host, candidates, client_id, connected)
 	local back
 	if session_host then
@@ -447,7 +447,6 @@ local function show_popup(session_id, session_host, host, candidates, client_id,
 	local script = [[
 client=$1 rows=$2 back=$3 host=$4 session=$5 session_host=$6 title=$7
 [ -n "$title" ] && printf '\033]2;%s\007' "$title"
-export PATH="/opt/homebrew/bin:$HOME/.local/bin:$PATH"
 # Closes the popup once another pane or tab takes focus, so it can't be left
 # covering a pane. Focus changes arrive as session_view_changed, which a
 # script only hears while it runs, so this one lives as long as the popup.
@@ -534,7 +533,6 @@ fi
 				flavor = "com.superlogical.terminal.shell",
 				label = POPUP_LABEL,
 				options = {
-					shell = "none",
 					command = command,
 				},
 			},
@@ -695,11 +693,8 @@ rex.action({
 			row.label, row.dir, row.session_id, row.names =
 				entry.label, entry.dir, entry.session_id, entry.names
 		end
-		local fzf = rex.exec({
-			"sh",
-			"-c",
-			'PATH="/opt/homebrew/bin:$HOME/.local/bin:$PATH" command -v fzf',
-		})
+		-- rex.exec has no login shell, and fzf is on the PATH a login shell sets.
+		local fzf = rex.exec({ os.getenv("SHELL") or "sh", "-lc", "command -v fzf" })
 		return { rows = candidates, fzf = fzf ~= nil and fzf.ok }
 	end,
 })

@@ -9,7 +9,6 @@ return {
 	end,
 	dependencies = {
 		"rafamadriz/friendly-snippets",
-		"saghen/blink.compat",
 		"fang2hou/blink-copilot",
 		{
 			"zbirenbaum/copilot.lua",

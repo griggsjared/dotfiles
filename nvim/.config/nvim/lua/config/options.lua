@@ -16,6 +16,8 @@ vim.opt.titlestring = "nvim" -- Title never carries the buffer path or term:// U
 vim.opt.winborder = "rounded" -- Rounded window borders
 vim.opt.autoread = true -- Reload files changed outside Neovim
 vim.opt.updatetime = 300
+-- Experimental in 0.12: long messages open a window instead of a Press ENTER prompt
+require("vim._core.ui2").enable({})
 
 -- Indentation
 vim.opt.tabstop = 2 -- Tab width
@@ -28,8 +30,9 @@ vim.opt.autoindent = true -- Copy indent from current line
 -- Tabs
 vim.opt.showtabline = 0 -- 0=never, 1=when multiple, 2=always
 
--- Folding (ufo provider needs large foldlevel)
+-- Folding (Tree-sitter folds from config/ft.lua; open by default)
 vim.opt.foldcolumn = "0"
+vim.opt.foldtext = "" -- Show the folded line with its highlighting
 vim.opt.foldlevel = 99
 vim.opt.foldlevelstart = 99
 vim.opt.foldenable = true

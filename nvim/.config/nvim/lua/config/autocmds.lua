@@ -8,6 +8,14 @@ vim.api.nvim_create_autocmd({ "FocusGained", "BufEnter", "CursorHold" }, {
 	desc = "Check for external file changes",
 })
 
+vim.api.nvim_create_autocmd("TextYankPost", {
+	group = group,
+	callback = function()
+		vim.hl.on_yank()
+	end,
+	desc = "Highlight yanked text",
+})
+
 -- Treat .env and .env.* files as shell-style env files
 vim.filetype.add({
 	filename = { [".env"] = "sh" },

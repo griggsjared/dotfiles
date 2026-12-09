@@ -4,7 +4,7 @@ local tooling_status = require("lualine.tooling-status")
 return {
 	"nvim-lualine/lualine.nvim",
 	lazy = false,
-	dependencies = { "nvim-tree/nvim-web-devicons", "saghen/blink.cmp" },
+	dependencies = { "echasnovski/mini.icons", "saghen/blink.cmp" },
 	keys = {
 		{ "<leader>lp", tooling_status.show_popup, desc = "Show active tooling sources popup" },
 	},

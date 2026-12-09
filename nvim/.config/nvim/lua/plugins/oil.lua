@@ -1,7 +1,7 @@
 ---@type LazySpec
 return {
 	"stevearc/oil.nvim",
-	dependencies = { { "echasnovski/mini.icons", opts = {} } },
+	dependencies = { "echasnovski/mini.icons" },
 	config = function()
 		-- must stay as _G for the v:lua call in win_options.winbar
 		---@return string

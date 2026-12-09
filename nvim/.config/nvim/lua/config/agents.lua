@@ -7,10 +7,10 @@
 --   list()             agents in Neovim's session, its own tab first:
 --                      { id, name, state?, cwd?, title?, tab?, here?, side? }
 --                      tab names the agent's tab, such as "2" or "2 build"
---                      here is true for agents in Neovim's tab, side for those
---                      in the column right of Neovim
+--                      here is true for agents in Neovim's tab; side is "left"
+--                      or "right" for those in the column on that side of Neovim
 --   start(tool, cwd, stack)  open tool to the right of Neovim, or, when stack
---                      lists the side agents top to bottom, under the last one
+--                      lists one column's agents top to bottom, under the last one
 --                      with the stack's heights evened out
 --   send(id, text)     type text into the agent's prompt without submitting
 --   focus(agent)       show the agent's tab and move focus to its pane
@@ -129,11 +129,20 @@ function rex.list()
 		local near = function(a, b)
 			return math.abs(a - b) < 0.01
 		end
-		return mine ~= nil
-			and rect ~= nil
-			and near(rect[1], mine[1] + mine[3])
-			and rect[2] >= mine[2] - 0.01
-			and rect[2] + rect[4] <= mine[2] + mine[4] + 0.01
+		if
+			mine == nil
+			or rect == nil
+			or rect[2] < mine[2] - 0.01
+			or rect[2] + rect[4] > mine[2] + mine[4] + 0.01
+		then
+			return nil
+		end
+		if near(rect[1], mine[1] + mine[3]) then
+			return "right"
+		end
+		if near(rect[1] + rect[3], mine[1]) then
+			return "left"
+		end
 	end
 	local found = {}
 	for _, block in ipairs(listed.blocks or {}) do
@@ -158,7 +167,7 @@ function rex.list()
 					tab_index = positions[block.window_id],
 					owner = block.owner,
 					here = block.window_id == window,
-					side = block.window_id == window and beside(rects[block.block_id]),
+					side = block.window_id == window and beside(rects[block.block_id]) or nil,
 				}
 			end
 		end
@@ -304,9 +313,10 @@ function tmux.list()
 				here = here,
 				-- tmux puts a one-cell border between panes.
 				side = here
-					and pane.left == mine.right + 2
-					and pane.top >= mine.top
-					and pane.bottom <= mine.bottom,
+						and pane.top >= mine.top
+						and pane.bottom <= mine.bottom
+						and (pane.left == mine.right + 2 and "right" or pane.right + 2 == mine.left and "left")
+					or nil,
 			}
 		end
 	end
@@ -444,14 +454,16 @@ local function open_agent()
 	local agents = mux.list()
 	local items = in_project(agents)
 	-- A new agent stacks under the agents beside Neovim, which both multiplexers
-	-- list in layout order. Agents anywhere else never get split. The column is
-	-- what's on screen, so it counts agents from other projects too.
-	local stack = {}
+	-- list in layout order: the right column when it has any, else the left.
+	-- Agents anywhere else never get split. The column is what's on screen, so
+	-- it counts agents from other projects too.
+	local columns = { left = {}, right = {} }
 	for _, agent in ipairs(agents) do
 		if agent.side then
-			stack[#stack + 1] = agent.id
+			table.insert(columns[agent.side], agent.id)
 		end
 	end
+	local stack = #columns.right > 0 and columns.right or columns.left
 	if #stack >= MAX_STACK then
 		vim.notify(("%d agents beside Neovim already; close one to add another"):format(MAX_STACK))
 		if #items == 0 then

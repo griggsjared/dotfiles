@@ -10,7 +10,6 @@ return {
 	},
 	config = function()
 		local indent_info = require("lualine.indent-info")
-		local sidekick_status = require("lualine.sidekick-status")
 		local gh_pr_status = require("lualine.gh-pr-status")
 
 		tooling_status.setup_progress_tracking()
@@ -65,27 +64,6 @@ return {
 				{
 					filetypes = { "snacks_dashboard" },
 					sections = {},
-				},
-				{
-					filetypes = { "sidekick_terminal" },
-					sections = {
-						lualine_a = {
-							{
-								function()
-									return sidekick_status(true)
-								end,
-							},
-						},
-					},
-					inactive_sections = {
-						lualine_a = {
-							{
-								function()
-									return sidekick_status(false)
-								end,
-							},
-						},
-					},
 				},
 				{
 					filetypes = { "oil" },

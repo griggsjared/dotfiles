@@ -503,8 +503,6 @@ local function file_path()
 	return path ~= "" and path or nil
 end
 
--- Sidekick's format. The space after the path ends the @ mention, so agents
--- read the file and treat the position as plain text.
 local function reference()
 	local path = file_path()
 	if not path then

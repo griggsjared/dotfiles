@@ -1,7 +1,7 @@
 # Steps shared by every platform. Sourced by install.sh, which sets DOTFILES,
 # PLATFORM and PROFILE and defines step and have.
 
-DESKTOP_ONLY="ghostty zed"
+DESKTOP_ONLY="ghostty"
 NVM_VERSION=v0.40.3
 
 load_brew() {

@@ -15,7 +15,7 @@ what it will do, and asks before changing anything. It can be run at any time, o
 machine or to bring an existing one up to date.
 
 - `--profile server|desktop`: `desktop` (the macOS default) also links GUI app configs such
-  as Ghostty and Zed; `server` (the Linux default) skips them.
+  as Ghostty; `server` (the Linux default) skips them.
 - `--check`: report drift (packages missing from, or installed outside of, the lists below)
   without changing anything.
 - `--yes`: skip the confirmation.

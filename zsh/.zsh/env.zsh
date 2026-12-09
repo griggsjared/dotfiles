@@ -12,12 +12,12 @@ if [ -d $HOME/.cargo/bin ]; then
 fi
 
 # Ruby
-if [ -d "/opt/homebrew/opt/ruby/bin" ]; then
-  export PATH=/opt/homebrew/opt/ruby/bin:$PATH
+if [ -d "$HOMEBREW_PREFIX/opt/ruby/bin" ]; then
+  export PATH=$HOMEBREW_PREFIX/opt/ruby/bin:$PATH
   export PATH=`gem environment gemdir`/bin:$PATH
 fi
 
 # MySQL client
-if [ -d "/opt/homebrew/opt/mysql-client/bin" ]; then
-  export PATH=/opt/homebrew/opt/mysql-client/bin:$PATH
+if [ -d "$HOMEBREW_PREFIX/opt/mysql-client/bin" ]; then
+  export PATH=$HOMEBREW_PREFIX/opt/mysql-client/bin:$PATH
 fi

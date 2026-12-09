@@ -4,11 +4,13 @@
 #   2. the enclosing Valet site's isolated version (valet isolate php@8.4)
 #   3. the nearest .valetrc or .valetphprc
 #   4. the nearest .php-version
-#   5. Homebrew's linked php, otherwise the newest build under ~/.local/php
+#   5. Homebrew's linked php
 
 set -u
 
 VALET_CONFIG="$HOME/.config/valet"
+# Editors started outside a login shell may not have HOMEBREW_PREFIX.
+BREW_PREFIXES="${HOMEBREW_PREFIX:-} /opt/homebrew /usr/local /home/linuxbrew/.linuxbrew"
 
 # 84, php@8.4, 8.4 and 8.4.13 all become 8.4.
 normalize() {
@@ -21,12 +23,9 @@ normalize() {
 }
 
 path_for() {
-	for candidate in \
-		"$HOME/.local/php/$1/php" \
-		"/opt/homebrew/opt/php@$1/bin/php" \
-		"/usr/local/opt/php@$1/bin/php"; do
-		if [ -x "$candidate" ]; then
-			printf '%s\n' "$candidate"
+	for prefix in $BREW_PREFIXES; do
+		if [ -x "$prefix/opt/php@$1/bin/php" ]; then
+			printf '%s\n' "$prefix/opt/php@$1/bin/php"
 			return 0
 		fi
 	done
@@ -80,16 +79,13 @@ valet_isolated() {
 }
 
 default_php() {
-	for candidate in /opt/homebrew/bin/php /usr/local/bin/php; do
-		if [ -x "$candidate" ]; then
-			printf '%s\n' "$candidate"
+	for prefix in $BREW_PREFIXES; do
+		if [ -x "$prefix/bin/php" ]; then
+			printf '%s\n' "$prefix/bin/php"
 			return 0
 		fi
 	done
-	newest=$(for candidate in "$HOME"/.local/php/*/php; do
-		[ -x "$candidate" ] && printf '%s\n' "$candidate"
-	done | sort -V | tail -n1)
-	[ -n "$newest" ] && printf '%s\n' "$newest"
+	return 1
 }
 
 request="${PHP_VERSION:-}"
@@ -115,7 +111,7 @@ if [ -z "$binary" ]; then
 fi
 
 if [ -z "$binary" ]; then
-	printf 'php: no PHP builds found under ~/.local/php or Homebrew\n' >&2
+	printf 'php: no Homebrew PHP found\n' >&2
 	exit 127
 fi
 exec "$binary" "$@"

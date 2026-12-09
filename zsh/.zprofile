@@ -1,4 +1,7 @@
-[[ -x /opt/homebrew/bin/brew ]] && eval $(/opt/homebrew/bin/brew shellenv)
+for brew_bin in /opt/homebrew/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
+    [[ -x $brew_bin ]] && { eval $($brew_bin shellenv); break }
+done
+unset brew_bin
 
 # nvm loads lazily: the default node's bin dir is added to PATH here, and
 # nvm.sh is sourced the first time `nvm` is called.

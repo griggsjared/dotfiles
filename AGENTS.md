@@ -30,7 +30,7 @@ If you open a file via its system path (e.g. `~/.config/nvim/init.lua`), you are
 ## Stow Commands
 
 ```sh
-stow */          # Symlink all directories to ~/
+stow zsh tmux    # Symlink these directories to ~/ (not `stow */`: install/ is not a package)
 stow nvim        # Symlink only nvim config
 stow -D nvim     # Remove nvim symlinks
 stow -R nvim     # Re-stow (delete and re-create) nvim symlinks
@@ -41,10 +41,11 @@ Run `stow` from the repo root.
 ## Bootstrap
 
 ```sh
-./mac-init.sh    # Full environment setup (idempotent)
+./install.sh     # Full environment setup on macOS or Ubuntu (idempotent)
+./install.sh --check   # Report drift from the package lists
 ```
 
-This installs Homebrew packages (Brewfile), Go tools (go-tools.txt), Rust toolchain (rust-toolchain.toml), NVM + Node, and Composer packages.
+This installs platform packages (`install/<platform>.sh`), Homebrew packages (Brewfile, shared by macOS and Linux), Go tools (go-tools.txt), Rust toolchain (rust-toolchain.toml), NVM + Node, and Composer packages, then runs stow for the profile (`server` or `desktop`).
 
 ## Repository Structure
 

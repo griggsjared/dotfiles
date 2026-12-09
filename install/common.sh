@@ -1,0 +1,230 @@
+# Steps shared by every platform. Sourced by install.sh, which sets DOTFILES,
+# PLATFORM and PROFILE and defines step and have.
+
+DESKTOP_ONLY="ghostty zed"
+NVM_VERSION=v0.40.3
+
+load_brew() {
+	local brew_bin
+	for brew_bin in /opt/homebrew/bin/brew /usr/local/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
+		if [ -x "$brew_bin" ]; then
+			eval "$("$brew_bin" shellenv)"
+			return 0
+		fi
+	done
+	return 1
+}
+
+install_homebrew() {
+	step "Homebrew"
+	if load_brew; then
+		brew update
+	else
+		/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+		load_brew || {
+			echo "  ! Homebrew did not install"
+			return 1
+		}
+	fi
+}
+
+linked_php() {
+	brew info php 2>/dev/null | grep '\[Linked\]' | grep -oE '[0-9]+\.[0-9]+' | head -n1
+}
+
+install_brew_bundle() {
+	step "Brewfile"
+	local before after
+	before=$(linked_php)
+	brew bundle --file="$DOTFILES/Brewfile"
+	# brew bundle can upgrade the unversioned php formula and relink the CLI
+	# default to a newer minor; put back the one that was linked before.
+	after=$(linked_php)
+	if [ -n "$before" ] && [ -n "$after" ] && [ "$before" != "$after" ]; then
+		echo "  restoring default PHP to $before (brew moved it to $after)"
+		brew unlink php
+		brew link --force --overwrite "php@$before"
+	fi
+}
+
+install_go_tools() {
+	step "Go tools (go-tools.txt)"
+	if ! have go; then
+		echo "  ! go missing, skipped"
+		return
+	fi
+	local tool
+	while IFS= read -r tool || [ -n "$tool" ]; do
+		[[ -z "$tool" || "$tool" =~ ^# ]] && continue
+		echo "  ${tool%@*}"
+		go install "$tool" || echo "  ! failed: $tool"
+	done <"$DOTFILES/go-tools.txt"
+}
+
+install_rust() {
+	step "Rust (rust-toolchain.toml)"
+	if have rustup; then
+		rustup update
+	else
+		# zsh/.zsh/env.zsh already puts ~/.cargo/bin on PATH.
+		curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path
+		export PATH="$HOME/.cargo/bin:$PATH"
+	fi
+	if ! have rustup; then
+		echo "  ! rustup missing, skipped"
+		return
+	fi
+	rustup default stable
+	(cd "$DOTFILES" && rustup toolchain install)
+}
+
+install_node() {
+	step "Node (.nvmrc) and npm globals (package.json)"
+	export NVM_DIR="$HOME/.nvm"
+	# The nvm installer refuses to run when NVM_DIR is set but missing.
+	mkdir -p "$NVM_DIR"
+	if [ ! -s "$NVM_DIR/nvm.sh" ]; then
+		# PROFILE=/dev/null stops the installer appending to the stowed ~/.zshrc;
+		# zsh/.zprofile loads nvm itself.
+		curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/$NVM_VERSION/install.sh" | PROFILE=/dev/null bash
+	fi
+	if [ ! -s "$NVM_DIR/nvm.sh" ]; then
+		echo "  ! nvm missing, skipped"
+		return
+	fi
+	# nvm.sh reads unset variables.
+	set +u
+	. "$NVM_DIR/nvm.sh"
+	nvm install "$(cat "$DOTFILES/.nvmrc")"
+	nvm alias default "$(cat "$DOTFILES/.nvmrc")"
+	nvm use default
+	set -u
+	# shellcheck disable=SC2046
+	npm install -g $(node -p "
+		const p = require('$DOTFILES/package.json');
+		Object.keys({...p.dependencies, ...p.devDependencies}).join(' ')
+	")
+}
+
+install_composer_globals() {
+	step "Composer globals (composer.json)"
+	if ! have composer; then
+		echo "  ! composer missing, skipped"
+		return
+	fi
+	# Same home as zsh/.zsh/php.zsh; unset, Composer picks ~/.config/composer
+	# whenever that exists.
+	export COMPOSER_HOME="${COMPOSER_HOME:-$HOME/.composer}"
+	mkdir -p "$COMPOSER_HOME"
+	if [ "$PLATFORM" = macos ]; then
+		cp "$DOTFILES/composer.json" "$COMPOSER_HOME/composer.json"
+	else
+		# Valet is macOS-only.
+		php -r '
+			$p = json_decode(file_get_contents($argv[1]), true);
+			unset($p["require"]["laravel/valet"]);
+			file_put_contents($argv[2], json_encode($p, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+		' "$DOTFILES/composer.json" "$COMPOSER_HOME/composer.json"
+	fi
+	composer global update --no-dev --optimize-autoloader
+}
+
+install_agents() {
+	step "Claude Code and Pi-Bolt"
+	if have claude; then
+		claude update
+	else
+		curl -fsSL https://claude.ai/install.sh | bash
+	fi
+	if have pi-bolt; then
+		PIBOLT_YES=1 pi-bolt update --all
+	else
+		# Pi packages come from ~/.pi/agent settings, so decline the installer's
+		# optional OpenSec extensions.
+		curl -fsSL https://pi-bolt.opensec.in/install.sh | PIBOLT_YES=1 PIBOLT_EXTENSIONS=no sh
+	fi
+}
+
+stow_list() {
+	local dir
+	for dir in "$DOTFILES"/*/; do
+		dir=$(basename "$dir")
+		[ "$dir" = install ] && continue
+		case " $DESKTOP_ONLY " in
+		*" $dir "*) [ "$PROFILE" = desktop ] || continue ;;
+		esac
+		echo "$dir"
+	done
+}
+
+stow_packages() {
+	step "stow"
+	# Real directories here stop stow from linking all of ~/.local or ~/.config
+	# into this repo, which would make every tool write its files into the repo.
+	mkdir -p "$HOME/.local/bin" "$HOME/.config"
+	local pkg
+	# One package at a time: stow aborts the whole run on any conflict.
+	for pkg in $(stow_list); do
+		stow --restow --dir="$DOTFILES" --target="$HOME" "$pkg" ||
+			echo "  ! $pkg not linked, see the conflicts above"
+	done
+}
+
+check_drift() {
+	step "Homebrew (Brewfile)"
+	if load_brew; then
+		brew bundle check --verbose --file="$DOTFILES/Brewfile"
+		echo "Installed but not in the Brewfile (brew bundle cleanup --force removes them):"
+		brew bundle cleanup --file="$DOTFILES/Brewfile"
+	else
+		echo "  ! Homebrew not installed"
+	fi
+
+	step "npm globals (package.json)"
+	if have node; then
+		node -e '
+			const p = require(process.argv[1]);
+			const want = Object.keys({...p.dependencies, ...p.devDependencies});
+			const out = require("child_process").execSync("npm ls -g --depth=0 --json");
+			const got = Object.keys(JSON.parse(out).dependencies || {});
+			for (const n of want) if (!got.includes(n)) console.log("  missing: " + n);
+			for (const n of got) if (!want.includes(n) && !["npm", "corepack"].includes(n)) console.log("  not in package.json: " + n);
+		' "$DOTFILES/package.json"
+	else
+		echo "  ! node not on PATH"
+	fi
+
+	step "Go tools (go-tools.txt)"
+	if have go; then
+		local gobin wanted tool name
+		gobin="$(go env GOPATH)/bin"
+		wanted=" "
+		while IFS= read -r tool || [ -n "$tool" ]; do
+			[[ -z "$tool" || "$tool" =~ ^# ]] && continue
+			name=${tool%@*}
+			name=${name##*/}
+			wanted="$wanted$name "
+			[ -x "$gobin/$name" ] || echo "  missing: $name"
+		done <"$DOTFILES/go-tools.txt"
+		for tool in "$gobin"/*; do
+			[ -e "$tool" ] || continue
+			case "$wanted" in *" ${tool##*/} "*) ;; *) echo "  not in go-tools.txt: ${tool##*/}" ;; esac
+		done
+	else
+		echo "  ! go not on PATH"
+	fi
+
+	step "Files in ~/.local/bin not linked from the dotfiles"
+	local file target
+	for file in "$HOME"/.local/bin/*; do
+		[ -e "$file" ] || [ -L "$file" ] || continue
+		target=$(readlink -f "$file")
+		case "$target" in
+		"$DOTFILES"/*) ;;
+		"$file") echo "  ${file##*/}" ;;
+		*) echo "  ${file##*/} -> $target" ;;
+		esac
+	done
+
+	platform_check
+}

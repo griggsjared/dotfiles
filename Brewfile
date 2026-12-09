@@ -1,12 +1,18 @@
-# Homebrew Bundle file for dotfiles setup
-# Run with: brew bundle
+# Homebrew Bundle file for dotfiles setup, used on macOS and Linux
+# Run with: ./install.sh (or brew bundle)
 
 # Casks (GUI Applications)
-cask "alt-tab"
-cask "ghostty"
-cask "orbstack"
-cask "raycast"
-cask "thaw"
+if OS.mac?
+  cask "alt-tab"
+  cask "font-ubuntu-mono-nerd-font"
+  cask "ghostty"
+  cask "orbstack"
+  cask "raycast"
+  cask "rex-app"
+
+  brew "dnsmasq"
+  brew "nginx"
+end
 
 # Packages (CLI Tools & Languages)
 # Shell & Terminal Tools
@@ -23,6 +29,7 @@ brew "yazi"
 # Development Tools
 brew "neovim"
 brew "git"
+brew "gh"
 brew "lazygit"
 brew "ripgrep"
 brew "fd"
@@ -57,8 +64,6 @@ brew "ruby"
 
 # PHP & Related
 brew "php"
-brew "php@8.1"
-brew "php@8.2"
 brew "php@8.3"
 brew "php@8.4"
 brew "php@8.5"

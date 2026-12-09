@@ -5,15 +5,25 @@
 ```bash
 git clone https://github.com/griggsjared/dotfiles.git ~/.dotfiles
 cd ~/.dotfiles
-chmod +x mac-init.sh
-./mac-init.sh
-stow */
+./install.sh
 ```
 
-## The Mac Init Script
-Run `./mac-init.sh` to install or update packages and tools.
-This can be run at any time, either on a new Mac or to just make sure the current environment
-has everything it needs and is up to date.
+## The Install Script
+Run `./install.sh` to install or update packages and tools, then link the configs with stow.
+It detects the platform (macOS, or a Linux distro with a matching `install/<id>.sh`), shows
+what it will do, and asks before changing anything. It can be run at any time, on a new
+machine or to bring an existing one up to date.
+
+- `--profile server|desktop`: `desktop` (the macOS default) also links GUI app configs such
+  as Ghostty and Zed; `server` (the Linux default) skips them.
+- `--check`: report drift (packages missing from, or installed outside of, the lists below)
+  without changing anything.
+- `--yes`: skip the confirmation.
+
+Homebrew installs the same `Brewfile` on macOS and Linux; Mac-only casks sit inside
+`if OS.mac?`. On Ubuntu, apt only provides Homebrew's prerequisites, zsh, clangd and Docker
+Engine (`install/ubuntu.sh`). Adding a distro means adding `install/<id>.sh` with the same
+four functions.
 
 ### Package Management
 The script uses standard configuration files for each ecosystem:
@@ -64,9 +74,8 @@ composer global install
 ## Config Usage
 
 ### Install all configs
-```bash
-stow */
-```
+`./install.sh` links every package for the current profile. `stow */` also works, but it
+would link the scripts in `install/` into your home directory, so name the packages instead.
 
 ### Install specific configs
 ```bash

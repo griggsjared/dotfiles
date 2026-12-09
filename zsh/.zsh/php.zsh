@@ -5,6 +5,11 @@ if [ -d $HOME/.composer/vendor/bin ]; then
   export PATH=$PATH:$HOME/.composer/vendor/bin
 fi
 
+# Laravel CLI
+if [ -d $HOME/.laravel/bin ]; then
+  export PATH=$HOME/.laravel/bin:$PATH
+fi
+
 # Cached artisan completions (overrides stock _artisan from zsh-completions)
 # Rebuilt only when composer.lock, console routes or commands change, or after a day,
 # because booting artisan is what makes completion lag

@@ -58,4 +58,4 @@ Each top-level directory is a stow package mirroring the XDG/home structure:
 - `claude/` — Claude Code-specific config: commands, agents, statusline
 - `opencode/` — opencode-specific config: commands, agents, themes, opencode.json
 - `yazi/` — file manager theme/config
-- `lazygit/`, `neovide/`, `git/`, `ideovim/` — tool configs
+- `lazygit/`, `git/` — tool configs

@@ -199,6 +199,7 @@ local function session_rows(local_call)
 			subtitle = (dir or "") .. (extra or ""),
 			icon = label:lower() == home_label and "person" or icon,
 			detail = session_id and program_status(local_call, session_id) or nil,
+			session_id = session_id,
 			running = session_id ~= nil,
 			index = #candidates + 1,
 		})
@@ -392,8 +393,6 @@ local function go_to(entry, client_id)
 	if not target then
 		return
 	end
-	mark_seen(call, target)
-	bump_recent(call, target)
 	local clients = { client_id }
 	if entry.host then
 		local label = cli()("client.inspect", { client_id = client_id }).client.info.label
@@ -414,6 +413,9 @@ local function go_to(entry, client_id)
 			args = { session_id = target },
 		})
 	end
+	-- Bookkeeping only, so it runs after the switch rather than delaying it.
+	mark_seen(call, target)
+	bump_recent(call, target)
 end
 
 local POPUP_LABEL = "tm-picker"
@@ -433,14 +435,15 @@ local function show_popup(session_id, session_host, host, candidates, client_id,
 			return false
 		end
 	end
-	-- fzf gets a hidden id column, as tm's does, and the rest as the line shown.
+	-- fzf gets hidden id and session id columns, as tm's gets an id, and the
+	-- rest as the line shown.
 	local rows = {}
 	for _, item in ipairs(candidates) do
 		local text = item.title .. "  " .. item.subtitle
 		if item.detail then
 			text = text .. "  " .. item.detail
 		end
-		table.insert(rows, item.id .. "\t" .. text)
+		table.insert(rows, item.id .. "\t" .. (item.session_id or "") .. "\t" .. text)
 	end
 	-- The flags and colours are FZF_DEFAULT_OPTS from ~/.zsh/fzf.zsh, which the
 	-- tmux popup inherits, plus the arguments tm passes to fzf.
@@ -468,7 +471,7 @@ if ! command -v fzf >/dev/null; then
 	exit 0
 fi
 out=$(printf '%s\n' "$rows" | fzf --exit-0 --print-query --expect=alt-enter \
-	--delimiter='\t' --with-nth=2.. ${host:+--header="$host"} \
+	--delimiter='\t' --with-nth=3.. ${host:+--header="$host"} \
 	--color=bg:-1,bg+:-1,preview-bg:-1,input-bg:-1,header-bg:-1 \
 	--color=fg:white,hl:yellow --color=fg+:white,hl+:yellow \
 	--color=info:cyan,prompt:magenta,pointer:red \
@@ -481,12 +484,13 @@ out=$(printf '%s\n' "$rows" | fzf --exit-0 --print-query --expect=alt-enter \
 [ $? -eq 130 ] && exit 0
 query=$(printf '%s\n' "$out" | sed -n 1p)
 sel=$(printf '%s\n' "$out" | sed -n 3p | cut -f1)
+target=$(printf '%s\n' "$out" | sed -n 3p | cut -f2)
 if [ "$(printf '%s\n' "$out" | sed -n 2p)" = alt-enter ] || [ -z "$sel" ]; then
-	sel=$query
+	sel=$query target=
 fi
 if [ -n "$sel" ]; then
 	env -u REX_BLOCK -u REX_SESSION -u REX_CLIENT rex ${back:+-S "$back"} \
-		do tm_popup_select name="$sel" client_id="$client" host="$host" \
+		do tm_popup_select name="$sel" target="$target" client_id="$client" host="$host" \
 		session_id="$session" session_host="$session_host" ${8+"servers=$8"} ||
 		{ printf '\nPress Enter to close'; read -r _; }
 fi
@@ -655,9 +659,10 @@ rex.action({
 rex.action({
 	name = "tm_popup_select",
 	title = "tm: Go to a Session Row (popup)",
-	description = "Opens the row with exactly this id from host's list (this Mac when empty), as picking it in tm would, and switches the client given by client_id. A machine's row reopens the popup on that machine's list, in session_id on session_host. servers, one host label per line, limits which hosts that list shows; without it, every known host shows. The popup picker calls it with the row you chose.",
+	description = "Opens the row with exactly this id from host's list (this Mac when empty), as picking it in tm would, and switches the client given by client_id. target, the row's running session id, switches to it without rebuilding the list. A machine's row reopens the popup on that machine's list, in session_id on session_host. servers, one host label per line, limits which hosts that list shows; without it, every known host shows. The popup picker calls it with the row you chose.",
 	args = {
 		name = "string",
+		target = "string?",
 		client_id = "string?",
 		host = "string?",
 		session_id = "string?",
@@ -683,6 +688,10 @@ rex.action({
 				error(machine .. " could not be reached", 0)
 			end
 			show_popup(args.session_id, session_host, host, list.candidates, args.client_id, connected)
+			return
+		end
+		if args.target and args.target ~= "" then
+			go_to({ host = host, label = args.name, session_id = args.target }, args.client_id)
 			return
 		end
 		go_to(resolve(machine_rows(host, rex.call).entries, args.name, host), args.client_id)

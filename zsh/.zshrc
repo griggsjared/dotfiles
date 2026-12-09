@@ -1,5 +1,6 @@
-# Source private config first (can override defaults)
-[[ -f "$HOME/.zsh/private.zsh" ]] && source "$HOME/.zsh/private.zsh"
+# Per-machine secrets/prefs outside this repo, loaded first; create the folder 700, files 600
+for f in "$HOME/.zsh-local"/*.zsh(N); do source "$f"; done
+unset f
 
 # Core ZSH configuration - must load first
 source "$HOME/.zsh/init.zsh"

@@ -202,6 +202,13 @@ local keys = {
 		desc = "Keymaps",
 	},
 	{
+		"<leader>fm",
+		function()
+			Snacks.picker.marks()
+		end,
+		desc = "Marks",
+	},
+	{
 		"<leader>fz",
 		function()
 			Snacks.picker.highlights()

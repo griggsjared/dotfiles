@@ -52,6 +52,10 @@ rex.bind("ctrl+a>shift+left", "pane.move.left")
 rex.bind("ctrl+a>shift+right", "pane.move.right")
 rex.bind("ctrl+a>shift+up", "pane.move.up")
 rex.bind("ctrl+a>shift+down", "pane.move.down")
+rex.bind("ctrl+a>shift+[", "tm_swap_previous_pane")
+rex.bind("ctrl+a>[", "tm_swap_previous_pane")
+rex.bind("ctrl+a>shift+]", "tm_swap_next_pane")
+rex.bind("ctrl+a>]", "tm_swap_next_pane")
 rex.bind("ctrl+a>z", "pane.zoom")
 rex.bind("ctrl+a>=", "pane.balance")
 rex.bind("ctrl+a>alt+left", "tm_resize_and_repeat", { direction = "left" })
@@ -119,6 +123,71 @@ rex.action({
 	description = "Moves focus to the next pane in the tab, wrapping from the last to the first.",
 	run = function(ctx)
 		rex.call("session.focus_next_pane", { session_id = ctx.session_id, wrap = true })
+	end,
+})
+
+-- tmux's swap-pane -t '{previous}'; session.swap_blocks keeps focus on the
+-- focused pane as it follows it to its new place.
+rex.action({
+	name = "tm_swap_previous_pane",
+	title = "tm: Swap Pane With Previous",
+	description = "Swaps the focused pane with the previous pane in layout order in its tab, wrapping from the first pane to the last.",
+	run = function(ctx)
+		if not ctx.block_id then
+			return
+		end
+		local view = rex.call("session.view", { session_id = ctx.session_id })
+		for _, window in ipairs(view.windows or {}) do
+			local blocks = {}
+			for _, layer in ipairs(window.layers or {}) do
+				for _, block in ipairs(layer.blocks or {}) do
+					table.insert(blocks, block.block_id)
+				end
+			end
+			for i, block_id in ipairs(blocks) do
+				if block_id == ctx.block_id and #blocks > 1 then
+					local previous = blocks[i - 1] or blocks[#blocks]
+					rex.call("session.swap_blocks", {
+						session_id = ctx.session_id,
+						block_id = ctx.block_id,
+						other_block_id = previous,
+					})
+					return
+				end
+			end
+		end
+	end,
+})
+
+-- tmux's swap-pane -t '{next}'; the counterpart of tm_swap_previous_pane.
+rex.action({
+	name = "tm_swap_next_pane",
+	title = "tm: Swap Pane With Next",
+	description = "Swaps the focused pane with the next pane in layout order in its tab, wrapping from the last pane to the first.",
+	run = function(ctx)
+		if not ctx.block_id then
+			return
+		end
+		local view = rex.call("session.view", { session_id = ctx.session_id })
+		for _, window in ipairs(view.windows or {}) do
+			local blocks = {}
+			for _, layer in ipairs(window.layers or {}) do
+				for _, block in ipairs(layer.blocks or {}) do
+					table.insert(blocks, block.block_id)
+				end
+			end
+			for i, block_id in ipairs(blocks) do
+				if block_id == ctx.block_id and #blocks > 1 then
+					local following = blocks[i + 1] or blocks[1]
+					rex.call("session.swap_blocks", {
+						session_id = ctx.session_id,
+						block_id = ctx.block_id,
+						other_block_id = following,
+					})
+					return
+				end
+			end
+		end
 	end,
 })
 

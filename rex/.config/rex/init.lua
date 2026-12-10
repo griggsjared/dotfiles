@@ -37,16 +37,35 @@ rex.bind("ctrl+a>6", "client.tab.goto", { index = 6 })
 rex.bind("ctrl+a>7", "client.tab.goto", { index = 7 })
 rex.bind("ctrl+a>8", "client.tab.goto", { index = 8 })
 rex.bind("ctrl+a>9", "client.tab.goto", { index = 9 })
+rex.bind("ctrl+tab", "tab_next_and_cycle_border")
+rex.bind("shift+cmd+]", "tab_next_and_cycle_border")
+rex.bind("ctrl+shift+tab", "tab_previous_and_cycle_border")
+rex.bind("shift+cmd+[", "tab_previous_and_cycle_border")
+rex.bind("cmd+1", "tab_goto_and_cycle_border", { index = 1 })
+rex.bind("cmd+2", "tab_goto_and_cycle_border", { index = 2 })
+rex.bind("cmd+3", "tab_goto_and_cycle_border", { index = 3 })
+rex.bind("cmd+4", "tab_goto_and_cycle_border", { index = 4 })
+rex.bind("cmd+5", "tab_goto_and_cycle_border", { index = 5 })
+rex.bind("cmd+6", "tab_goto_and_cycle_border", { index = 6 })
+rex.bind("cmd+7", "tab_goto_and_cycle_border", { index = 7 })
+rex.bind("cmd+8", "tab_goto_and_cycle_border", { index = 8 })
+rex.bind("cmd+9", "tab_goto_and_cycle_border", { index = 9 })
 rex.bind("ctrl+a>v", "pane.split", { direction = "right" })
 rex.bind("ctrl+a>s", "pane.split", { direction = "down" })
 rex.bind("ctrl+a>shift+s", "tm_split_full", { direction = "down" })
 rex.bind("ctrl+a>shift+v", "tm_split_full", { direction = "right" })
 rex.bind("ctrl+a>x", "tm_kill_pane")
 rex.bind("ctrl+a>d", "tm_default_session") -- Tmux's detach: go to the previous session, leaving this one running
-rex.bind("ctrl+a>left", "pane.focus", { direction = "left" })
-rex.bind("ctrl+a>right", "pane.focus", { direction = "right" })
-rex.bind("ctrl+a>up", "pane.focus", { direction = "up" })
-rex.bind("ctrl+a>down", "pane.focus", { direction = "down" })
+rex.bind("ctrl+a>left", "focus_and_cycle_border", { direction = "left" })
+rex.bind("ctrl+a>right", "focus_and_cycle_border", { direction = "right" })
+rex.bind("ctrl+a>up", "focus_and_cycle_border", { direction = "up" })
+rex.bind("ctrl+a>down", "focus_and_cycle_border", { direction = "down" })
+rex.bind("alt+cmd+left", "focus_and_cycle_border", { direction = "left" })
+rex.bind("alt+cmd+right", "focus_and_cycle_border", { direction = "right" })
+rex.bind("alt+cmd+up", "focus_and_cycle_border", { direction = "up" })
+rex.bind("alt+cmd+down", "focus_and_cycle_border", { direction = "down" })
+rex.bind("cmd+]", "focus_next_and_cycle_border")
+rex.bind("cmd+[", "focus_previous_and_cycle_border")
 rex.bind("ctrl+a>a", "tm_focus_next_pane")
 rex.bind("ctrl+a>shift+left", "pane.move.left")
 rex.bind("ctrl+a>shift+right", "pane.move.right")
@@ -116,13 +135,80 @@ rex.action({
 	end,
 })
 
+-- Queue the step here so the client performs it itself, silently, and omit
+-- the value to advance to the next color. Asking the client to perform the
+-- setting from a script works too, but shows a notification on every swap.
+
 -- pane.focus only takes a direction; this follows tmux's select-pane -t :.+
 rex.action({
 	name = "tm_focus_next_pane",
 	title = "tm: Focus Next Pane",
-	description = "Moves focus to the next pane in the tab, wrapping from the last to the first.",
+	description = "Moves focus to the next pane in the tab, wrapping from the last to the first, and steps the pane border color.",
 	run = function(ctx)
+		rex.client.queue("client.setting.interface.active_panes.active_border_color")
 		rex.call("session.focus_next_pane", { session_id = ctx.session_id, wrap = true })
+	end,
+})
+
+rex.action({
+	name = "focus_and_cycle_border",
+	title = "Focus Pane and Cycle Border Color",
+	description = "Moves focus in a direction and steps the pane border color to the next choice.",
+	args = { direction = "string" },
+	run = function(_, args)
+		rex.client.queue("client.setting.interface.active_panes.active_border_color")
+		rex.client.queue("pane.focus", { direction = args.direction })
+	end,
+})
+
+rex.action({
+	name = "focus_next_and_cycle_border",
+	title = "Focus Next Pane and Cycle Border Color",
+	description = "Moves focus to the next pane and steps the pane border color to the next choice.",
+	run = function()
+		rex.client.queue("client.setting.interface.active_panes.active_border_color")
+		rex.client.queue("pane.focus_next")
+	end,
+})
+
+rex.action({
+	name = "focus_previous_and_cycle_border",
+	title = "Focus Previous Pane and Cycle Border Color",
+	description = "Moves focus to the previous pane and steps the pane border color to the next choice.",
+	run = function()
+		rex.client.queue("client.setting.interface.active_panes.active_border_color")
+		rex.client.queue("pane.focus_previous")
+	end,
+})
+
+rex.action({
+	name = "tab_next_and_cycle_border",
+	title = "Next Tab and Cycle Border Color",
+	description = "Shows the next tab and steps the pane border color to the next choice.",
+	run = function()
+		rex.client.queue("client.setting.interface.active_panes.active_border_color")
+		rex.client.queue("client.tab.next")
+	end,
+})
+
+rex.action({
+	name = "tab_previous_and_cycle_border",
+	title = "Previous Tab and Cycle Border Color",
+	description = "Shows the previous tab and steps the pane border color to the next choice.",
+	run = function()
+		rex.client.queue("client.setting.interface.active_panes.active_border_color")
+		rex.client.queue("client.tab.previous")
+	end,
+})
+
+rex.action({
+	name = "tab_goto_and_cycle_border",
+	title = "Go to Tab and Cycle Border Color",
+	description = "Shows the numbered tab and steps the pane border color to the next choice.",
+	args = { index = "number" },
+	run = function(_, args)
+		rex.client.queue("client.setting.interface.active_panes.active_border_color")
+		rex.client.queue("client.tab.goto", { index = args.index })
 	end,
 })
 

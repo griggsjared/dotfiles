@@ -25,37 +25,37 @@ return {
 						"n",
 						"K",
 						vim.lsp.buf.hover,
-						{ buffer = event.buf, desc = "Show hover documentation" }
+						{ buf = event.buf, desc = "Show hover documentation" }
 					)
 					vim.keymap.set(
 						"n",
 						"<leader>gd",
 						vim.lsp.buf.definition,
-						{ buffer = event.buf, desc = "Go to definition" }
+						{ buf = event.buf, desc = "Go to definition" }
 					)
 					vim.keymap.set(
 						"n",
 						"<leader>gr",
 						vim.lsp.buf.references,
-						{ buffer = event.buf, desc = "Show references" }
+						{ buf = event.buf, desc = "Show references" }
 					)
 					vim.keymap.set(
 						"n",
 						"<leader>gi",
 						vim.lsp.buf.implementation,
-						{ buffer = event.buf, desc = "Go to implementation" }
+						{ buf = event.buf, desc = "Go to implementation" }
 					)
 					vim.keymap.set(
 						"n",
 						"<leader>ca",
 						vim.lsp.buf.code_action,
-						{ buffer = event.buf, desc = "Show code actions" }
+						{ buf = event.buf, desc = "Show code actions" }
 					)
 					vim.keymap.set(
 						"n",
 						"<leader>rn",
 						vim.lsp.buf.rename,
-						{ buffer = event.buf, desc = "Rename symbol" }
+						{ buf = event.buf, desc = "Rename symbol" }
 					)
 				end,
 			})

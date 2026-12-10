@@ -11,7 +11,8 @@ vim.api.nvim_create_autocmd({ "FocusGained", "BufEnter", "CursorHold" }, {
 vim.api.nvim_create_autocmd("TextYankPost", {
 	group = group,
 	callback = function()
-		vim.hl.on_yank()
+		-- hl_op is 0.13+; on_yank is its deprecated predecessor
+		(vim.hl.hl_op or vim.hl.on_yank)()
 	end,
 	desc = "Highlight yanked text",
 })

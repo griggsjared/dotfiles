@@ -7,6 +7,7 @@ local base = dofile(vim.api.nvim_get_runtime_file("lsp/tsc.lua", false)[1])
 local function is_vue_project(bufnr)
 	local pkg = vim.fs.find("package.json", {
 		upward = true,
+		follow = true,
 		path = vim.fs.dirname(vim.api.nvim_buf_get_name(bufnr)),
 	})[1]
 	local text = pkg and table.concat(vim.fn.readfile(pkg), "\n") or ""

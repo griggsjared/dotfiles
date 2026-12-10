@@ -52,7 +52,7 @@ return {
 						return vim.fn.executable(root .. "/vendor/bin/pint") == 1
 							or #vim.fs.find(
 									{ "pint.json", "pint.json.dist" },
-									{ path = ctx.dirname, upward = true, stop = root }
+									{ path = ctx.dirname, upward = true, stop = root, follow = true }
 								)
 								> 0
 					end,
@@ -69,7 +69,7 @@ return {
 						return vim.fn.executable(root .. "/vendor/bin/php-cs-fixer") == 1
 							or #vim.fs.find(
 									{ ".php-cs-fixer.php", ".php-cs-fixer.dist.php", "php-cs-fixer.php" },
-									{ path = ctx.dirname, upward = true, stop = root }
+									{ path = ctx.dirname, upward = true, stop = root, follow = true }
 								)
 								> 0
 					end,

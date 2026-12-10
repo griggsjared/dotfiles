@@ -119,6 +119,7 @@ local keys = {
 			local dirs = vim.fs.find({ "_notes", ".notes" }, {
 				path = vim.fn.getcwd(),
 				type = "directory",
+				follow = true,
 				limit = math.huge,
 			})
 			if #dirs == 0 then

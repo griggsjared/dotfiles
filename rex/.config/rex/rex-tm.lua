@@ -448,7 +448,7 @@ local function show_popup(session_id, session_host, host, candidates, client_id,
 	-- The flags and colours are FZF_DEFAULT_OPTS from ~/.zsh/fzf.zsh, which the
 	-- tmux popup inherits, plus the arguments tm passes to fzf.
 	local script = [[
-client=$1 rows=$2 back=$3 host=$4 session=$5 session_host=$6 title=$7
+client=$1 rows=$2 back=$3 host=$4 session=$5 session_host=$6 title=$7 servers=$8
 [ -n "$title" ] && printf '\033]2;%s\007' "$title"
 # Closes the popup once another pane or tab takes focus, so it can't be left
 # covering a pane. Focus changes arrive as session_view_changed, which a
@@ -489,9 +489,12 @@ if [ "$(printf '%s\n' "$out" | sed -n 2p)" = alt-enter ] || [ -z "$sel" ]; then
 	sel=$query target=
 fi
 if [ -n "$sel" ]; then
-	env -u REX_BLOCK -u REX_SESSION -u REX_CLIENT rex ${back:+-S "$back"} \
+	# Built with set -- because in zsh ${back:+-S "$back"} expands to one
+	# "-S https://..." word, which rex reads as -S with a " https://..." value.
+	if [ -n "$back" ]; then set -- -S "$back"; else set --; fi
+	env -u REX_BLOCK -u REX_SESSION -u REX_CLIENT rex "$@" \
 		do tm_popup_select name="$sel" target="$target" client_id="$client" host="$host" \
-		session_id="$session" session_host="$session_host" ${8+"servers=$8"} ||
+		session_id="$session" session_host="$session_host" ${servers:+servers="$servers"} ||
 		{ printf '\nPress Enter to close'; read -r _; }
 fi
 ]]

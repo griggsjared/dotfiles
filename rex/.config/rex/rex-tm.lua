@@ -187,7 +187,7 @@ local function session_rows(local_call)
 
 	local home_label = "home"
 
-	local function add(label, dir, extra, session_id, icon)
+	local function add(label, dir, aliases_text, session_id, icon)
 		if not label or label == "" or entries[label] then
 			return
 		end
@@ -195,8 +195,8 @@ local function session_rows(local_call)
 			{ label = label, dir = dir, session_id = session_id, names = { label:lower() } }
 		table.insert(candidates, {
 			id = label,
-			title = session_id and ("• " .. label) or label,
-			subtitle = (dir or "") .. (extra or ""),
+			title = (session_id and "• " or "") .. label .. (aliases_text or ""),
+			subtitle = dir or "",
 			icon = label:lower() == home_label and "person" or icon,
 			detail = session_id and program_status(local_call, session_id) or nil,
 			session_id = session_id,
@@ -219,11 +219,11 @@ local function session_rows(local_call)
 
 	for _, entry in ipairs(sessions) do
 		if entry.name then
-			local extra = ""
+			local aliases_text = ""
 			if #entry.aliases > 0 then
-				extra = "  (" .. table.concat(entry.aliases, ", ") .. ")"
+				aliases_text = " (" .. table.concat(entry.aliases, ", ") .. ")"
 			end
-			add(entry.name, entry.dir, extra, local_id(entry.name), "star")
+			add(entry.name, entry.dir, aliases_text, local_id(entry.name), "star")
 			local added = entries[entry.name]
 			for _, alias in ipairs(entry.aliases) do
 				table.insert(added.names, alias:lower())
@@ -439,7 +439,10 @@ local function show_popup(session_id, session_host, host, candidates, client_id,
 	-- rest as the line shown.
 	local rows = {}
 	for _, item in ipairs(candidates) do
-		local text = item.title .. "  " .. item.subtitle
+		local text = item.title
+		if item.subtitle ~= "" then
+			text = text .. "  " .. item.subtitle
+		end
 		if item.detail then
 			text = text .. "  " .. item.detail
 		end

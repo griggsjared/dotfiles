@@ -1,4 +1,5 @@
 _notes/
+.notes/
 .nvim
 .DS_Store
 .null-ls_*

@@ -2,7 +2,10 @@
 description: Develop a feature plan through discussion, with a checklist and small slices
 argument-hint: "[rough idea or existing plan]"
 ---
-Help me develop a feature plan in this project's `_notes/` directory.
+Help me develop a feature plan in this project's notes directory, `.notes/.plans/`:
+
+- If `.notes/` exists, use its `.plans/` folder (create it if needed). If only the legacy `_notes/` exists, reading examples from it is fine, but rename it to `.notes/` — including `_archived/` or `.archived/` → `.archive/`, `_plans/` or `plans/` → `.plans/`, and `_specs/` or `specs/` → `.specs/` inside it — when you first write the plan, and tell me you migrated it. If neither exists, create `.notes/.plans/` when writing. Follow the notes skill for the full schema and its rules for moving files safely (tracked notes, name clashes, link updates).
+- Before proposing a new file, search only inside the notes folders (`.notes/` and legacy `_notes/`, including their `.plans/`, `_plans/`, `plans/` subfolders and root) for an existing plan on this feature. Also check `.specs/` and legacy `_specs/`/`specs/` there for a spec on this feature: link the plan to it and build on it rather than restating it; slices belong in the plan, enduring behaviour in the spec. This search is read-only. If a plan is found outside `.notes/.plans/`, propose moving it there under a normalised name, and move it only after I confirm, continuing it there rather than starting a second plan.
 
 Initial context: ${@:-I will provide the feature details as we discuss the plan.}
 
@@ -10,9 +13,9 @@ This is a planning conversation, not an implementation request. My initial messa
 
 ## Start with the name
 
-- Check the current Git branch and a few relevant `_notes/` examples, if available.
+- Check the current Git branch and a few relevant examples in `.notes/.plans/` or the legacy notes root, if available.
 - If the current branch is `main` or the repository's default branch, assume the feature branch may not exist yet. Ask what the intended branch name should be, then use it to propose the plan title and filename.
-- Otherwise, propose a plan title and filename usually based on the current branch name. Preserve a ticket identifier when present, but require no particular prefix.
+- Otherwise, propose a plan title and filename usually based on the current branch name. Name the file `{id}-{feature}.md` per the notes schema: preserve a ticket identifier when present (`DEVOPS-123-add-retry-logic.md`), use a known kind as the id when there is no ticket (`CHORE-tidy-config.md`, `FIX-null-user-crash.md`), otherwise use the plain feature slug. Never invent a ticket number. The feature slug is lowercase `kebab-case` with no `-plan` suffix.
 - Ask me to confirm or change the plan name before creating the file.
 - If a matching plan exists, ask whether to continue it rather than overwrite it.
 - Do not create or switch branches unless I explicitly ask.

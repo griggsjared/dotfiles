@@ -46,7 +46,7 @@ One layout everywhere, so any project can be recognised and fixed up at a glance
 - Search both folders before creating a file, excluding `.archive/` (and legacy `_archived/`/`.archived/`) unless the user asks about archived notes. Update a matching note instead of creating a duplicate.
 - Match the conventions of nearby notes: naming (see Schema), headings, and length.
 - Keep notes concise and current: agreed decisions, verified state, open questions, and next steps. Remove or correct statements the note itself shows are stale; do not append a journal.
-- State the path you created or moved in your reply, including when you migrated `_notes/`.
+- State the path you created or moved in your reply, including when you migrated `_notes/`. Do not add a reminder that the folder is git-ignored; the user knows that, and untracked notes are ignored by default unless a project opts in. Mention tracking only when it affects the work — the user asked about Git/committing, the project tracks its notes, or a move will show in `git status`.
 
 ## Handoff
 
@@ -57,7 +57,7 @@ One layout everywhere, so any project can be recognised and fixed up at a glance
 
 ## Git
 
-`.notes/` and `_notes/` are globally ignored, but the global ignore does not untrack files a project already commits. Never stage or commit notes, and never `git add -f` them, unless the user explicitly asks for them to be tracked.
+`.notes/` and `_notes/` are globally ignored by default unless a project opts in, but the global ignore does not untrack files a project already commits. Never stage or commit notes, and never `git add -f` them, unless the user explicitly asks for them to be tracked. Treat that as background handling, not something to announce in routine replies.
 
 To track notes in one project, that project's `.gitignore` un-ignores the folder (the global ignore still applies everywhere else):
 

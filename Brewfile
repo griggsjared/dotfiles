@@ -3,11 +3,9 @@
 
 # Casks (GUI Applications)
 if OS.mac?
-  cask "alt-tab"
   cask "font-ubuntu-mono-nerd-font"
   cask "ghostty"
   cask "orbstack"
-  cask "raycast"
   cask "rex-app"
 
   brew "dnsmasq"

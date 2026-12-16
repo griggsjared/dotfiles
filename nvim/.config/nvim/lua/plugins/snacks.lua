@@ -63,6 +63,56 @@ local function detect_branch_base(cwd)
 	end
 end
 
+-- Re-runs a git picker's finder when anything in the repo changes, so the list
+-- follows edits made outside Neovim (agents, other terminals). The ignored paths
+-- see bursts of writes that never change git status or the diff. Lock files
+-- are ignored because git status itself takes index.lock, which would loop.
+local function auto_refresh()
+	local watcher, timer
+	local ignore = {
+		"^node_modules/",
+		"^vendor/",
+		"^storage/",
+		"^%.git/objects/",
+		"^%.git/logs/",
+		"%.lock$",
+	}
+	return {
+		on_show = function(picker)
+			local root = Snacks.git.get_root(picker:cwd())
+			if not root then
+				return
+			end
+			timer = assert(vim.uv.new_timer())
+			watcher = assert(vim.uv.new_fs_event())
+			watcher:start(root, { recursive = true }, function(_, file)
+				for _, pattern in ipairs(ignore) do
+					if file and file:match(pattern) then
+						return
+					end
+				end
+				timer:start(
+					300,
+					0,
+					vim.schedule_wrap(function()
+						if not picker.closed then
+							picker.list:set_target()
+							picker:find()
+						end
+					end)
+				)
+			end)
+		end,
+		on_close = function()
+			for _, handle in ipairs({ watcher, timer }) do
+				if handle and not handle:is_closing() then
+					handle:close()
+				end
+			end
+		end,
+	}
+end
+
 local keys = {
 	{
 		"<leader>bc",
@@ -239,7 +289,7 @@ local keys = {
 	{
 		"<leader>fp",
 		function()
-			Snacks.picker.git_status({
+			Snacks.picker.git_status(vim.tbl_extend("force", {
 				title = "Tracked Git Changes",
 				layout = {
 					preset = "ivy",
@@ -262,7 +312,7 @@ local keys = {
 						},
 					},
 				},
-			})
+			}, auto_refresh()))
 		end,
 		desc = "Git status",
 	},
@@ -288,7 +338,7 @@ local keys = {
 						end
 						title = "Branch Diff (base: " .. base .. ", via " .. source .. ")"
 					end
-					Snacks.picker({
+					Snacks.picker(vim.tbl_extend("force", {
 						title = title,
 						-- git diff never lists untracked files, so take only those from git status.
 						multi = { "git_diff", "git_status" },
@@ -320,7 +370,7 @@ local keys = {
 								relative = "editor",
 							},
 						},
-					})
+					}, auto_refresh()))
 				end)
 			)
 		end,

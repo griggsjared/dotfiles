@@ -12,28 +12,28 @@ rex.bind("ctrl+a>n", "client.tab.next")
 rex.bind("ctrl+a>p", "client.tab.previous")
 for i = 1, 9 do
 	rex.bind("ctrl+a>" .. i, "client.tab.goto", { index = i })
-	rex.bind("cmd+" .. i, "tab_goto_and_cycle_border", { index = i })
+	rex.bind("cmd+" .. i, "client.tab.goto", { index = i })
 end
-rex.bind("ctrl+tab", "tab_next_and_cycle_border")
-rex.bind("shift+cmd+]", "tab_next_and_cycle_border")
-rex.bind("ctrl+shift+tab", "tab_previous_and_cycle_border")
-rex.bind("shift+cmd+[", "tab_previous_and_cycle_border")
+rex.bind("ctrl+tab", "client.tab.next")
+rex.bind("shift+cmd+]", "client.tab.next")
+rex.bind("ctrl+shift+tab", "client.tab.previous")
+rex.bind("shift+cmd+[", "client.tab.previous")
 rex.bind("ctrl+a>v", "pane.split", { direction = "right" })
 rex.bind("ctrl+a>s", "pane.split", { direction = "down" })
 rex.bind("ctrl+a>shift+s", "tm_split_full", { direction = "down" })
 rex.bind("ctrl+a>shift+v", "tm_split_full", { direction = "right" })
 rex.bind("ctrl+a>x", "tm_kill_pane")
 rex.bind("ctrl+a>d", "tm_default_session") -- Tmux's detach: go to the previous session, leaving this one running
-rex.bind("ctrl+a>left", "focus_and_cycle_border", { direction = "left" })
-rex.bind("ctrl+a>right", "focus_and_cycle_border", { direction = "right" })
-rex.bind("ctrl+a>up", "focus_and_cycle_border", { direction = "up" })
-rex.bind("ctrl+a>down", "focus_and_cycle_border", { direction = "down" })
-rex.bind("alt+cmd+left", "focus_and_cycle_border", { direction = "left" })
-rex.bind("alt+cmd+right", "focus_and_cycle_border", { direction = "right" })
-rex.bind("alt+cmd+up", "focus_and_cycle_border", { direction = "up" })
-rex.bind("alt+cmd+down", "focus_and_cycle_border", { direction = "down" })
-rex.bind("cmd+]", "focus_next_and_cycle_border")
-rex.bind("cmd+[", "focus_previous_and_cycle_border")
+rex.bind("ctrl+a>left", "pane.focus", { direction = "left" })
+rex.bind("ctrl+a>right", "pane.focus", { direction = "right" })
+rex.bind("ctrl+a>up", "pane.focus", { direction = "up" })
+rex.bind("ctrl+a>down", "pane.focus", { direction = "down" })
+rex.bind("alt+cmd+left", "pane.focus", { direction = "left" })
+rex.bind("alt+cmd+right", "pane.focus", { direction = "right" })
+rex.bind("alt+cmd+up", "pane.focus", { direction = "up" })
+rex.bind("alt+cmd+down", "pane.focus", { direction = "down" })
+rex.bind("cmd+]", "pane.focus_next")
+rex.bind("cmd+[", "pane.focus_previous")
 rex.bind("ctrl+a>a", "tm_focus_next_pane")
 rex.bind("ctrl+a>shift+left", "pane.move.left")
 rex.bind("ctrl+a>shift+right", "pane.move.right")
@@ -49,6 +49,10 @@ rex.bind("ctrl+a>alt+left", "tm_resize_pane", { direction = "left" })
 rex.bind("ctrl+a>alt+right", "tm_resize_pane", { direction = "right" })
 rex.bind("ctrl+a>alt+up", "tm_resize_pane", { direction = "up" })
 rex.bind("ctrl+a>alt+down", "tm_resize_pane", { direction = "down" })
+for _, direction in ipairs({ "left", "right", "up", "down" }) do
+	rex.bind("resize/" .. direction, "tm_resize_pane", { direction = direction, again = true })
+	rex.bind("resize/alt+" .. direction, "tm_resize_pane", { direction = direction, again = true })
+end
 rex.bind("ctrl+a>r", "client.config.reload")
 
 -- tm's session list, so ~/.config/tm/config.yaml stays the single source.
@@ -823,71 +827,15 @@ rex.action({
 	end,
 })
 
--- Queue the step here so the client performs it itself, silently, and omit
--- the value to advance to the next color. Asking the client to perform the
--- setting from a script works too, but shows a notification on every swap.
-local function cycle_border()
-	rex.client.queue("client.setting.interface.active_panes.active_border_color")
-end
-
--- An action that steps the pane border color, then has the client perform
--- client_action with the action's arguments.
-local function cycling_action(spec, client_action)
-	spec.run = function(_, args)
-		cycle_border()
-		rex.client.queue(client_action, next(args) and args or nil)
-	end
-	rex.action(spec)
-end
-
 -- pane.focus only takes a direction; this follows tmux's select-pane -t :.+
 rex.action({
 	name = "tm_focus_next_pane",
 	title = "tm: Focus Next Pane",
-	description = "Moves focus to the next pane in the tab, wrapping from the last to the first, and steps the pane border color.",
+	description = "Moves focus to the next pane in the tab, wrapping from the last to the first.",
 	run = function(ctx)
-		cycle_border()
 		rex.call("session.focus_next_pane", { session_id = ctx.session_id, wrap = true })
 	end,
 })
-
-cycling_action({
-	name = "focus_and_cycle_border",
-	title = "Focus Pane and Cycle Border Color",
-	description = "Moves focus in a direction and steps the pane border color to the next choice.",
-	args = { direction = "string" },
-}, "pane.focus")
-
-cycling_action({
-	name = "focus_next_and_cycle_border",
-	title = "Focus Next Pane and Cycle Border Color",
-	description = "Moves focus to the next pane and steps the pane border color to the next choice.",
-}, "pane.focus_next")
-
-cycling_action({
-	name = "focus_previous_and_cycle_border",
-	title = "Focus Previous Pane and Cycle Border Color",
-	description = "Moves focus to the previous pane and steps the pane border color to the next choice.",
-}, "pane.focus_previous")
-
-cycling_action({
-	name = "tab_next_and_cycle_border",
-	title = "Next Tab and Cycle Border Color",
-	description = "Shows the next tab and steps the pane border color to the next choice.",
-}, "client.tab.next")
-
-cycling_action({
-	name = "tab_previous_and_cycle_border",
-	title = "Previous Tab and Cycle Border Color",
-	description = "Shows the previous tab and steps the pane border color to the next choice.",
-}, "client.tab.previous")
-
-cycling_action({
-	name = "tab_goto_and_cycle_border",
-	title = "Go to Tab and Cycle Border Color",
-	description = "Shows the numbered tab and steps the pane border color to the next choice.",
-	args = { index = "number" },
-}, "client.tab.goto")
 
 -- tmux's swap-pane -t '{previous}' and '{next}': swaps the focused pane with the
 -- one offset places away in layout order in its tab, wrapping around the ends.
@@ -977,14 +925,50 @@ rex.action({
 	end,
 })
 
--- tmux's bind -r: holding the key after the prefix keeps resizing.
+-- tmux's bind -r keeps the key live without the prefix for repeat-time; Rex ends
+-- a key sequence after its last key and its modes have no timeout. So this
+-- resizes, enters the resize mode, and leaves it from outside once no resize
+-- has come for RESIZE_REPEAT_TIME. Config actions have no timers, hence the
+-- detached sleep. The app shows a notification for actions the CLI asks for,
+-- so the exit reports itself as a key press.
+local RESIZE_REPEAT_TIME = 0.5
+local resize_timer
+
 rex.action({
 	name = "tm_resize_pane",
 	title = "tm: Resize Pane",
-	description = "Resizes the focused pane by one cell; holding the key keeps resizing.",
-	args = { direction = "string" },
+	description = "Resizes the focused pane by one cell; arrows keep resizing until half a second passes without one.",
+	args = { direction = "string", again = "boolean?" },
 	repeats = true,
-	run = function(_, args)
+	run = function(ctx, args)
 		rex.client.queue("pane.resize", { amount = 1, direction = args.direction })
+		if not args.again then
+			rex.client.queue("client.mode.enter", { name = "resize" })
+		end
+		if resize_timer and resize_timer:running() then
+			resize_timer:kill()
+		end
+		-- ctx.client_id is the connection that ran the action, not the app showing the
+		-- mode; the app is the owner of the block the key went to.
+		local owner
+		local view = rex.call("session.view", { session_id = ctx.session_id })
+		for _, window in ipairs(view.windows or {}) do
+			for _, layer in ipairs(window.layers or {}) do
+				for _, block in ipairs(layer.blocks or {}) do
+					if block.block_id == ctx.block_id then
+						owner = block.owner
+					end
+				end
+			end
+		end
+		resize_timer = rex.exec.start({
+			"sh",
+			"-c",
+			'sleep "$1" && exec "$2" -C "$3" do --origin key client.mode.exit',
+			"sh",
+			tostring(RESIZE_REPEAT_TIME),
+			REX_BIN,
+			owner or ctx.client_id,
+		}, { detach = true, stdout = false, stderr = false })
 	end,
 })

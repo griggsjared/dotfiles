@@ -5,6 +5,7 @@
 if OS.mac?
   cask "font-ubuntu-mono-nerd-font"
   cask "ghostty"
+  cask "openlogi"
   cask "orbstack"
   cask "rex-app"
 

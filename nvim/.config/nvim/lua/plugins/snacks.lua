@@ -113,6 +113,91 @@ local function auto_refresh()
 	}
 end
 
+local function follow_worktree(original_root, worktree_file)
+	if vim.fn.filereadable(worktree_file) == 0 then
+		return
+	end
+	local selected_path = vim.fn.readfile(worktree_file)[1]
+	vim.fn.delete(worktree_file)
+	local selected_root = selected_path and vim.uv.fs_realpath(selected_path)
+	if not selected_root or selected_root == original_root or vim.fn.chdir(selected_root) == "" then
+		return
+	end
+
+	if not original_root then
+		return
+	end
+	local worktrees = vim
+		.system({ "git", "worktree", "list", "--porcelain", "-z" }, { cwd = original_root })
+		:wait()
+	if worktrees.code ~= 0 then
+		return
+	end
+	local entries = vim.split(worktrees.stdout, "\0")
+	if not vim.list_contains(entries, "worktree " .. selected_root) then
+		return
+	end
+
+	local skipped_diff = false
+	for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+		local buf = vim.api.nvim_win_get_buf(win)
+		if vim.wo[win].diff then
+			skipped_diff = true
+		elseif vim.bo[buf].buftype == "" and vim.api.nvim_win_get_config(win).relative == "" then
+			local relative = vim.fs.relpath(original_root, vim.api.nvim_buf_get_name(buf))
+			local target = relative and vim.fs.joinpath(selected_root, relative)
+			if target and vim.fn.filereadable(target) == 1 then
+				vim.api.nvim_win_call(win, function()
+					vim.cmd.edit({
+						args = { target },
+						mods = { hide = true },
+						magic = { file = false, bar = false },
+					})
+				end)
+			end
+		end
+	end
+	if skipped_diff then
+		vim.notify("Open diffs were left unchanged. Reopen them to compare the new worktree.")
+	end
+end
+
+local lazygit_terminals = {}
+
+local function open_lazygit()
+	vim.g.snacks_lazygit_main_win = vim.api.nvim_get_current_win()
+	local id = Snacks.terminal.tid("lazygit")
+	local terminal = lazygit_terminals[id]
+	if terminal and terminal:buf_valid() then
+		terminal:toggle()
+		return
+	end
+
+	local original_root = Snacks.git.get_root(vim.fn.getcwd())
+	local worktree_file = vim.fn.tempname()
+
+	-- Register before Snacks wipes the buffer on exit. Hiding the window also fires on_close.
+	local function on_buf(win)
+		if lazygit_terminals[id] == win then
+			return
+		end
+		lazygit_terminals[id] = win
+		vim.api.nvim_create_autocmd("TermClose", {
+			buffer = win.buf,
+			once = true,
+			callback = vim.schedule_wrap(function()
+				lazygit_terminals[id] = nil
+				follow_worktree(original_root, worktree_file)
+			end),
+		})
+	end
+
+	Snacks.lazygit({
+		env = { LAZYGIT_NEW_DIR_FILE = worktree_file },
+		win = { on_buf = on_buf },
+	})
+end
+
 local keys = {
 	{
 		"<leader>bc",
@@ -144,11 +229,8 @@ local keys = {
 	},
 	{
 		"<leader>lg",
-		function()
-			vim.g.snacks_lazygit_main_win = vim.api.nvim_get_current_win()
-			Snacks.lazygit()
-		end,
-		desc = "Show lazygit floating window",
+		open_lazygit,
+		desc = "Open LazyGit and follow worktree switches",
 	},
 	--- Snacks Pickers
 	-- Files Picker

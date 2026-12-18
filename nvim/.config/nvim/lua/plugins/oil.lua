@@ -22,7 +22,7 @@ return {
 			delete_to_trash = true,
 			skip_confirm_for_simple_edits = true,
 			win_options = {
-				winbar = "%!v:lua.get_oil_winbar()",
+				winbar = "%{v:lua.get_oil_winbar()}",
 			},
 			view_options = {
 				show_hidden = true,

@@ -79,7 +79,7 @@ return {
 								end
 
 								local path = vim.fn.fnamemodify(oil.get_current_dir(), ":~")
-								return path .. " %m"
+								return path:gsub("%%", "%%%%") .. " %m"
 							end,
 						},
 					},

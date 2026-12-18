@@ -15,7 +15,7 @@
 --   send(id, text)     type text into the agent's prompt without submitting
 --   focus(agent)       show the agent's tab and move focus to its pane
 
-local TOOLS = { "pi", "claude", "opencode", "codex", "cursor-agent" }
+local TOOLS = { "pi", "claude", "codex", "cursor-agent" }
 -- NVIM_AGENT_CLIS="pi,claude" limits which tools the picker offers to start.
 -- Running agents of any tool still show, so they can be focused.
 if vim.env.NVIM_AGENT_CLIS and vim.env.NVIM_AGENT_CLIS ~= "" then
@@ -32,7 +32,6 @@ local AGENT_NAMES = {
 	["pi-bin"] = "pi",
 	claude = "claude",
 	["claude-code"] = "claude",
-	opencode = "opencode",
 	codex = "codex",
 	["cursor-agent"] = "cursor-agent",
 	agent = "cursor-agent",

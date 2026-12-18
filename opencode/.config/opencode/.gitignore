@@ -1,8 +1,0 @@
-# whitelist: only track listed paths
-*
-!*/
-!.gitignore
-!opencode.json
-!agents/**
-!commands/**
-!themes/**

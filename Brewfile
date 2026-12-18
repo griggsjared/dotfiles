@@ -81,4 +81,3 @@ brew "sqlx-cli"
 
 # AI Cli Tools
 brew "rtk"
-brew "opencode"

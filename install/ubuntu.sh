@@ -24,7 +24,8 @@ platform_prepare() {
 		echo "  installed; apt upgrades it"
 	else
 		# Adds Superlogical's apt repository, so apt upgrade keeps Rex current.
-		curl -fsSL https://pkgs.superlogical.com/rex/install.sh | sh
+		sudo -k || return 1
+		run_installer sh https://pkgs.superlogical.com/rex/install.sh
 	fi
 }
 

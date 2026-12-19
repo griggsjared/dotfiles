@@ -4,6 +4,15 @@
 DESKTOP_ONLY="ghostty"
 NVM_VERSION=v0.40.3
 
+run_installer() (
+	local shell="$1" url="$2"
+	shift 2
+	script=$(mktemp "${TMPDIR:-/tmp}/dotfiles-install.XXXXXXXX") || exit 1
+	trap 'rm -f "$script"' EXIT
+	curl --proto '=https' --tlsv1.2 -fsSL -o "$script" "$url" || exit 1
+	"$shell" "$script" "$@"
+)
+
 load_brew() {
 	local brew_bin
 	for brew_bin in /opt/homebrew/bin/brew /usr/local/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
@@ -20,7 +29,7 @@ install_homebrew() {
 	if load_brew; then
 		brew update
 	else
-		/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+		run_installer /bin/bash https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh || return 1
 		load_brew || {
 			echo "  ! Homebrew did not install"
 			return 1
@@ -67,7 +76,7 @@ install_rust() {
 		rustup update
 	else
 		# zsh/.zsh/env.zsh already puts ~/.cargo/bin on PATH.
-		curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path
+		run_installer sh https://sh.rustup.rs -y --no-modify-path
 		export PATH="$HOME/.cargo/bin:$PATH"
 	fi
 	if ! have rustup; then
@@ -86,7 +95,7 @@ install_node() {
 	if [ ! -s "$NVM_DIR/nvm.sh" ]; then
 		# PROFILE=/dev/null stops the installer appending to the stowed ~/.zshrc;
 		# zsh/.zprofile loads nvm itself.
-		curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/$NVM_VERSION/install.sh" | PROFILE=/dev/null bash
+		PROFILE=/dev/null run_installer bash "https://raw.githubusercontent.com/nvm-sh/nvm/$NVM_VERSION/install.sh"
 	fi
 	if [ ! -s "$NVM_DIR/nvm.sh" ]; then
 		echo "  ! nvm missing, skipped"
@@ -134,14 +143,14 @@ install_agents() {
 	if have claude; then
 		claude update
 	else
-		curl -fsSL https://claude.ai/install.sh | bash
+		run_installer bash https://claude.ai/install.sh
 	fi
 	if have pi-bolt; then
 		PIBOLT_YES=1 pi-bolt update --all
 	else
 		# Pi packages come from ~/.pi/agent settings, so decline the installer's
 		# optional OpenSec extensions.
-		curl -fsSL https://pi-bolt.opensec.in/install.sh | PIBOLT_YES=1 PIBOLT_EXTENSIONS=no sh
+		PIBOLT_YES=1 PIBOLT_EXTENSIONS=no run_installer sh https://pi-bolt.opensec.in/install.sh
 	fi
 }
 

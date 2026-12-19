@@ -106,23 +106,20 @@ if [ "$YES" = 0 ]; then
 	esac
 fi
 
-# sudo forgets the password after 5 minutes, sooner than brew bundle takes, so
-# this asks once now and renews it until the script exits.
-sudo -v || exit 1
-while kill -0 "$$" 2>/dev/null; do
-	sudo -n -v 2>/dev/null
-	sleep 60
-done &
-
+trap 'sudo -k' EXIT
 platform_prepare || exit 1
+sudo -k || exit 1
 install_homebrew || exit 1
+sudo -k || exit 1
 install_brew_bundle
+sudo -k || exit 1
 install_go_tools
 install_rust
 install_node
 install_composer_globals
 install_agents
 platform_finish
+sudo -k || exit 1
 stow_packages
 
 step "Done"

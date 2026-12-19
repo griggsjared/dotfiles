@@ -2,7 +2,6 @@
 # PLATFORM and PROFILE and defines step and have.
 
 DESKTOP_ONLY="ghostty"
-NVM_VERSION=v0.40.3
 
 run_installer() (
 	local shell="$1" url="$2"
@@ -92,10 +91,16 @@ install_node() {
 	export NVM_DIR="$HOME/.nvm"
 	# The nvm installer refuses to run when NVM_DIR is set but missing.
 	mkdir -p "$NVM_DIR"
-	if [ ! -s "$NVM_DIR/nvm.sh" ]; then
+	local nvm_release nvm_tag
+	if nvm_release=$(curl --proto '=https' --tlsv1.2 -fsSL https://api.github.com/repos/nvm-sh/nvm/releases/latest) &&
+		nvm_tag=$(jq -er '.tag_name' <<<"$nvm_release") &&
+		[[ $nvm_tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
 		# PROFILE=/dev/null stops the installer appending to the stowed ~/.zshrc;
 		# zsh/.zprofile loads nvm itself.
-		PROFILE=/dev/null run_installer bash "https://raw.githubusercontent.com/nvm-sh/nvm/$NVM_VERSION/install.sh"
+		PROFILE=/dev/null run_installer bash "https://raw.githubusercontent.com/nvm-sh/nvm/$nvm_tag/install.sh" ||
+			echo "  ! failed to install nvm $nvm_tag"
+	else
+		echo "  ! could not determine the latest nvm release"
 	fi
 	if [ ! -s "$NVM_DIR/nvm.sh" ]; then
 		echo "  ! nvm missing, skipped"

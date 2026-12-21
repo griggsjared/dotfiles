@@ -1,3 +1,8 @@
+local function is_env_file(bufname)
+	local name = vim.fs.basename(bufname)
+	return name == ".env" or vim.startswith(name, ".env.")
+end
+
 ---@type LazySpec
 return {
 	"saghen/blink.cmp",
@@ -15,7 +20,11 @@ return {
 			cmd = "Copilot",
 			event = "InsertEnter",
 			config = function()
+				local default_should_attach = require("copilot.config.should_attach").default
 				require("copilot").setup({
+					should_attach = function(bufnr, bufname)
+						return not is_env_file(bufname) and default_should_attach(bufnr, bufname)
+					end,
 					suggestion = {
 						auto_trigger = false,
 						accept_newline = true,
@@ -94,10 +103,12 @@ return {
 					copilot = {
 						name = "copilot",
 						module = "blink-copilot",
+						-- A delayed request can read a different buffer after the filename check.
+						opts = { debounce = false },
 						score_offset = 100,
 						async = true,
 						enabled = function()
-							return vim.g.copilot_enabled
+							return vim.g.copilot_enabled and not is_env_file(vim.api.nvim_buf_get_name(0))
 						end,
 						transform_items = function(_, items)
 							for _, item in ipairs(items) do

@@ -8,7 +8,7 @@ Explicit instructions take precedence over patterns inferred from existing code.
 - Make the smallest diff that solves the request and meets these rules. Do not rename, reformat, reorder, or restructure unrelated code. Prefer editing existing files.
 - Add no helper, wrapper, base class, interface, config flag, or dependency unless the request requires it. Two call sites alone do not justify an abstraction.
 - Never commit without explicit user direction.
-- Create linked Git worktrees at `../.worktrees/<repo>/<branch-description>/` relative to the main checkout, even when working from another worktree.
+- Put linked Git worktrees at `../.worktrees/<repo>/<name>/` relative to the main checkout, even when working from another worktree. A worktree is just another checkout, so it does not need a new branch: check out an existing branch that is not checked out elsewhere, or a detached HEAD for temporary work. Create a new branch only when the work needs its own history. Do not check out the same branch in two worktrees at once except for read-only inspection; Git allows it with `--force`, but parallel edits there corrupt each other's view of HEAD.
 - I often edit files myself while you work. Treat changes you did not make as mine and intentional: re-read a file before editing it, keep my changes, and do not flag them as a problem or ask about them.
 
 ## Scope

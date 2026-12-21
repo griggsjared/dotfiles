@@ -113,11 +113,14 @@ install_node() {
 	nvm alias default "$(cat "$DOTFILES/.nvmrc")"
 	nvm use default
 	set -u
-	# shellcheck disable=SC2046
-	npm install -g $(node -p "
-		const p = require('$DOTFILES/package.json');
-		Object.keys({...p.dependencies, ...p.devDependencies}).join(' ')
-	")
+	node -e '
+		const p = require(process.argv[1]);
+		const packages = Object.entries({...p.dependencies, ...p.devDependencies})
+			.map(([name, version]) => `${name}@${version}`);
+		if (packages.length) {
+			require("child_process").execFileSync("npm", ["install", "-g", "--", ...packages], {stdio: "inherit"});
+		}
+	' "$DOTFILES/package.json"
 }
 
 install_composer_globals() {
@@ -199,11 +202,35 @@ check_drift() {
 	if have node; then
 		node -e '
 			const p = require(process.argv[1]);
-			const want = Object.keys({...p.dependencies, ...p.devDependencies});
-			const out = require("child_process").execSync("npm ls -g --depth=0 --json");
-			const got = Object.keys(JSON.parse(out).dependencies || {});
-			for (const n of want) if (!got.includes(n)) console.log("  missing: " + n);
-			for (const n of got) if (!want.includes(n) && !["npm", "corepack"].includes(n)) console.log("  not in package.json: " + n);
+			const {execFileSync, spawnSync} = require("child_process");
+			const declared = {...p.dependencies, ...p.devDependencies};
+			const list = ["ls", "-g", "--depth=0", "--json"];
+			const installed = JSON.parse(execFileSync("npm", list)).dependencies || {};
+			for (const [name, version] of Object.entries(declared)) {
+				if (!Object.hasOwn(installed, name)) {
+					console.log("  missing: " + name);
+				} else if (version !== "latest") {
+					const result = spawnSync("npm", [...list, "--", `${name}@${version}`]);
+					const status = result.error || result.signal ? null : result.status;
+					if (status === 0) continue;
+					// npm ls exits 1 for both an empty match and a CLI error.
+					let tree;
+					if (status === 1) {
+						try { tree = JSON.parse(result.stdout); } catch {}
+					}
+					if (tree && typeof tree === "object" && !Array.isArray(tree) &&
+						!tree.error && !tree.problems?.length && !Object.keys(tree.dependencies || {}).length) {
+						console.log(`  ${name}: installed ${installed[name].version}, expected ${version}`);
+					} else {
+						console.log(`  ! could not verify ${name}@${version}`);
+					}
+				}
+			}
+			for (const name of Object.keys(installed)) {
+				if (!Object.hasOwn(declared, name) && !["npm", "corepack"].includes(name)) {
+					console.log("  not in package.json: " + name);
+				}
+			}
 		' "$DOTFILES/package.json"
 	else
 		echo "  ! node not on PATH"

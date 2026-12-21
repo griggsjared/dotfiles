@@ -14,12 +14,14 @@ BREW_PREFIXES="${HOMEBREW_PREFIX:-} /opt/homebrew /usr/local /home/linuxbrew/.li
 
 # 84, php@8.4, 8.4 and 8.4.13 all become 8.4.
 normalize() {
-	v=${1#php@}
-	v=${v#php}
+	printf '%s\n' "$1" | LC_ALL=C grep -Eq '^(php@?)?([0-9]{2}|[0-9]+\.[0-9]+(\.[0-9]+)?)$' || return 1
+	v=${1#php}
+	v=${v#@}
 	case "$v" in
 	[0-9][0-9]) v="${v%?}.${v#?}" ;;
+	*.*.*) v=${v%.*} ;;
 	esac
-	printf '%s\n' "$v" | grep -oE '^[0-9]+\.[0-9]+'
+	printf '%s\n' "$v"
 }
 
 path_for() {
@@ -35,7 +37,7 @@ path_for() {
 find_up() {
 	scan_dir=$(pwd -P)
 	while :; do
-		if [ -f "$scan_dir/$1" ]; then
+		if [ ! -L "$scan_dir/$1" ] && [ -f "$scan_dir/$1" ]; then
 			printf '%s\n' "$scan_dir/$1"
 			return 0
 		fi
@@ -91,7 +93,7 @@ default_php() {
 request="${PHP_VERSION:-}"
 [ -z "$request" ] && request=$(valet_isolated)
 if [ -z "$request" ] && file=$(find_up .valetrc); then
-	request=$(grep -E '^php=' "$file" | head -n1 | cut -d= -f2)
+	request=$(grep -E '^php=' "$file" | head -n1 | cut -d= -f2-)
 fi
 if [ -z "$request" ] && file=$(find_up .valetphprc); then
 	request=$(head -n1 "$file")
@@ -99,13 +101,15 @@ fi
 if [ -z "$request" ] && file=$(find_up .php-version); then
 	request=$(head -n1 "$file")
 fi
-request=$(printf '%s' "$request" | tr -d '[:space:]')
+request=$(printf '%s' "$request" | LC_ALL=C tr '[:space:]' ' ' | LC_ALL=C sed 's/^ *//;s/ *$//')
 
 binary=""
-[ -n "$request" ] && binary=$(path_for "$(normalize "$request")")
+version=""
+[ -n "$request" ] && version=$(normalize "$request")
+[ -n "$version" ] && binary=$(path_for "$version")
 if [ -z "$binary" ]; then
 	binary=$(default_php)
-	if [ -n "$request" ] && [ -n "$binary" ]; then
+	if [ -n "$version" ] && [ -n "$binary" ]; then
 		printf 'php: %s is not installed, using %s\n' "$request" "$binary" >&2
 	fi
 fi

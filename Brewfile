@@ -78,6 +78,3 @@ brew "bun"
 # Database Tools
 brew "mysql-client"
 brew "sqlx-cli"
-
-# AI Cli Tools
-brew "rtk"

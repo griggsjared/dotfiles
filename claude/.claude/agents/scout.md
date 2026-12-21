@@ -1,7 +1,7 @@
 ---
 name: scout
 description: Fast, read-only codebase reconnaissance; report relevant files and patterns without editing or implementing
-tools: Bash, Read, Grep, Glob
+tools: Read, Grep, Glob
 model: opus
 effort: low
 ---

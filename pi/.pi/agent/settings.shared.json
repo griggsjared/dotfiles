@@ -9,5 +9,8 @@
   "quietStartup": true,
   "enableInstallTelemetry": false,
   "enableSkillCommands": true,
-  "defaultTools": ["+codemode"]
+  "defaultTools": ["+codemode"],
+  "warnings": {
+    "anthropicExtraUsage": false
+  }
 }

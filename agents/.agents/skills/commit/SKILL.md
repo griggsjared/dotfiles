@@ -53,4 +53,4 @@ Inspect the resulting staged diff and report what is staged and what remains uns
 
 For each requested atomic group, confirm it matches the inspected scope, stage only its files or hunks, inspect the staged diff, and commit with the inferred message. Avoid broad staging commands when unrelated changes exist.
 
-Report each short hash and subject, plus any changes left uncommitted. Do not amend, create empty commits, bypass hooks, force, or push unless explicitly requested.
+Report each short hash and subject, plus any changes left uncommitted. Do not amend, create empty commits, or bypass hooks unless explicitly requested. Never push.

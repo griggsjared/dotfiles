@@ -17,12 +17,12 @@ This repo uses GNU `stow` to manage symlinks. Every config file here is symlinke
 | `tmux/.tmux.conf` | `~/.tmux.conf` |
 | `ghostty/.config/ghostty/` | `~/.config/ghostty/` |
 | `claude/.claude/` | `~/.claude/` |
-| `agents/.codex/` | `~/.codex/` |
 | `agents/.agents/` | `~/.agents/` |
-| `agents/.pi/agent/` | `~/.pi/agent/` |
+| `agents/.pi/agent/AGENTS.md` | `~/.pi/agent/AGENTS.md` |
+| `pi/.pi/agent/{settings.shared.json,prompts,themes}` | same names in `~/.pi/agent/` |
 | `yazi/.config/yazi/` | `~/.config/yazi/` |
 
-`agents/.claude/CLAUDE.md` and `agents/.claude/skills/` are also symlinked into `~/.claude/` and `agents/.pi/agent/AGENTS.md` into `~/.pi/agent/AGENTS.md` (for Pi).
+`agents/.claude/CLAUDE.md` and `agents/.claude/skills/` are also symlinked into `~/.claude/`.
 
 If you open a file via its system path (e.g. `~/.config/nvim/init.lua`), you are editing the symlink target — which resolves back to this repo — but prefer to use the repo path explicitly so the source of truth is obvious.
 
@@ -48,13 +48,14 @@ This installs platform packages (`install/<platform>.sh`), Homebrew packages (Br
 
 ## Repository Structure
 
-Each top-level directory is a stow package mirroring the XDG/home structure:
+Each top-level directory except `install/` is a stow package mirroring the home directory. The main ones:
 
 - `nvim/` — Neovim config (Lua), language-specific ftplugins
 - `zsh/` — `.zshrc`, `.zprofile`, modular configs in `.zsh/`
 - `tmux/` — `.tmux.conf`
 - `ghostty/` — terminal emulator config + shaders/themes
-- `agents/` — cross-tool agent config: AGENTS.md and skills, symlinked into `~/.codex/`, `~/.claude/`, and `~/.agents/`
+- `agents/` — cross-tool agent config: AGENTS.md and skills, symlinked into `~/.claude/`, `~/.agents/`, and `~/.pi/agent/`
 - `claude/` — Claude Code-specific config: commands, agents, statusline
+- `pi/` — shared Pi settings, prompts, themes, and the `pi` wrapper. Put shared settings in `settings.shared.json`; the wrapper generates `~/.pi/agent/settings.json`
 - `yazi/` — file manager theme/config
 - `lazygit/`, `git/` — tool configs

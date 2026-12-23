@@ -74,8 +74,8 @@ composer global install
 ## Config Usage
 
 ### Install all configs
-`./install.sh` links every package for the current profile. `stow */` also works, but it
-would link the scripts in `install/` into your home directory, so name the packages instead.
+`./install.sh` links every package for the current profile. Don't use `stow */`: it would
+also link the scripts in `install/` into your home directory.
 
 ### Install specific configs
 ```bash

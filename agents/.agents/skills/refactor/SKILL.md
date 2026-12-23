@@ -39,7 +39,7 @@ Present a concise proposal with:
 
 Focused cleanup of tests already affected by the task or within a requested test-cleanup scope needs no separate refactor proposal. Audits remain read-only unless edits are requested.
 
-For other refactors, wait for approval before implementation unless the user already approved a bounded change and its affected files, or explicitly asked you to proceed without a separate proposal. These permissions do not waive applicable scope or file-list approval requirements: for more than three files, list them and wait unless that file list is already approved. Naming a module or saying “tidy this up” does not define a bounded refactor. When proceeding under prior approval, assess first and include the rationale in the final summary; an agreed extraction does not need approval twice.
+For other refactors, wait for approval before implementation unless the user already approved a bounded change and its affected files, or explicitly asked you to proceed without a separate proposal. These permissions do not waive applicable scope or file-list approval requirements. Naming a module or saying “tidy this up” does not define a bounded refactor. When proceeding under prior approval, assess first and include the rationale in the final summary; an agreed extraction does not need approval twice.
 
 ### Proactive Use During Other Work
 

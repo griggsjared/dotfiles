@@ -79,7 +79,7 @@ An audit or review is read-only unless edits are requested. Apply the same behav
 
 Run new or updated tests and retained tests relied on by consolidation or removal with the narrowest supported filter and required project options, such as parallel execution. Do not run a whole file when the affected tests can be filtered. Expand only for a concrete shared-behavior risk or user direction; ask before running a broad suite.
 
-Do not create verification scripts, substitute interactive debugging for tests, or test framework registration/discovery. Do not rerun unrelated tests merely because prose changed or your test-only additions were removed.
+Do not leave verification scripts in the project, use a manual check in place of a test that these rules call for, or test framework registration/discovery. Do not rerun unrelated tests merely because prose changed or your test-only additions were removed.
 
 Test count, line count, and coverage percentage are not reasons to add or remove tests. Fewer tests are a result of removing low-value coverage, not a quota.
 

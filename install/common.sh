@@ -169,7 +169,10 @@ stow_list() {
 	local dir
 	for dir in "$DOTFILES"/*/; do
 		dir=$(basename "$dir")
-		[ "$dir" = install ] && continue
+		# Old notes folder; the loop's */ already skips .notes.
+		case "$dir" in
+		install | _notes) continue ;;
+		esac
 		case " $DESKTOP_ONLY " in
 		*" $dir "*) [ "$PROFILE" = desktop ] || continue ;;
 		esac

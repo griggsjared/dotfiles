@@ -112,6 +112,9 @@ install_node() {
 	nvm install "$(cat "$DOTFILES/.nvmrc")"
 	nvm alias default "$(cat "$DOTFILES/.nvmrc")"
 	nvm use default
+	# nvm use replaces an existing nvm entry in place, which leaves Homebrew's
+	# node ahead of it and sends the npm globals there.
+	PATH="${NVM_BIN:+$NVM_BIN:}$PATH"
 	set -u
 	node -e '
 		const p = require(process.argv[1]);
@@ -199,6 +202,15 @@ check_drift() {
 	fi
 
 	step "npm globals (package.json)"
+	export NVM_DIR="$HOME/.nvm"
+	if [ -s "$NVM_DIR/nvm.sh" ]; then
+		set +u
+		. "$NVM_DIR/nvm.sh"
+		nvm use default >/dev/null
+		# load_brew put Homebrew's node first, see install_node.
+		PATH="${NVM_BIN:+$NVM_BIN:}$PATH"
+		set -u
+	fi
 	if have node; then
 		node -e '
 			const p = require(process.argv[1]);

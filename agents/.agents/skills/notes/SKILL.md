@@ -1,6 +1,6 @@
 ---
 name: notes
-description: Use when the user mentions project notes or a note to save or remember (not release notes or code comments), writing up a plan, spec, or handoff, picking up, resuming, or continuing previous work or asking where things were left off, adding to the backlog or parking something for later, archiving a finished note, or migrating or fixing up a project's notes folder to the standard schema. Finds the project's notes folder (.notes/ preferred, legacy _notes/ recognised) and migrates _notes/ to .notes/ on first write, without the user naming the path.
+description: Use when the user mentions project notes or a note to save or remember (not release notes or code comments), planning a feature or breaking work into slices, writing up a plan, spec, or handoff, picking up, resuming, or continuing previous work or asking where things were left off, adding to the backlog or parking something for later, archiving a finished note, or migrating or fixing up a project's notes folder to the standard schema. Finds the project's notes folder (.notes/ preferred, legacy _notes/ recognised) and migrates _notes/ to .notes/ on first write, without the user naming the path.
 ---
 
 # Notes
@@ -47,6 +47,10 @@ One layout everywhere, so any project can be recognised and fixed up at a glance
 - Match the conventions of nearby notes: naming (see Schema), headings, and length.
 - Keep notes concise and current: agreed decisions, verified state, open questions, and next steps. Remove or correct statements the note itself shows are stale; do not append a journal.
 - State the path you created or moved in your reply, including when you migrated `_notes/`. Do not add a reminder that the folder is git-ignored; the user knows that, and untracked notes are ignored by default unless a project opts in. Mention tracking only when it affects the work — the user asked about Git/committing, the project tracks its notes, or a move will show in `git status`.
+
+## Plan
+
+When the user asks to plan a feature or piece of work, or to update, resume, or implement a plan, or invokes this skill with `plan`, read `plan.md` in this skill's folder and follow it.
 
 ## Handoff
 

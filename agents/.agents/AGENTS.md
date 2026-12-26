@@ -17,6 +17,7 @@ Explicit instructions take precedence over patterns inferred from existing code.
 
 - Touch only the files the request names or requires. If it needs more than three files I did not name, list them and wait before editing. A request for one specific change everywhere it applies, such as a rename, is approval for those files; list them when done. A broad request such as "clean this up" is not.
 - No opportunistic cleanup or unrequested extras, including docs, CLI flags, migration paths, and error handling. Focused cleanup of tests already affected by the task is allowed under the Tests rules below. Report out-of-scope problems in one line at the end, rather than fixing them.
+- For each out-of-scope problem worth doing later, quote it as a one-line backlog item and ask whether to add it; skip style nits and anything you will fix now. Check `.notes/BACKLOG.md` before planning work, and when you finish an item on it, ask whether to remove it. Load the `notes` skill to change it.
 
 ## Tests
 

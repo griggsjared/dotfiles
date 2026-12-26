@@ -1,6 +1,6 @@
 ---
 name: notes
-description: Use when the user mentions project notes or a note to save or remember (not release notes or code comments), planning a feature or breaking work into slices, writing up a plan, spec, or handoff, picking up, resuming, or continuing previous work or asking where things were left off, adding to the backlog or parking something for later, archiving a finished note, or migrating or fixing up a project's notes folder to the standard schema. Finds the project's notes folder (.notes/ preferred, legacy _notes/ recognised) and migrates _notes/ to .notes/ on first write, without the user naming the path.
+description: Use when the user mentions project notes or a note to save or remember (not release notes or code comments), planning a feature or breaking work into slices, writing up a plan, spec, or handoff, picking up, resuming, or continuing previous work or asking where things were left off, reading or changing the backlog or parking something for later, archiving a finished note, or migrating or fixing up a project's notes folder to the standard schema. Finds the project's notes folder (.notes/ preferred, legacy _notes/ recognised) and migrates _notes/ to .notes/ on first write, without the user naming the path.
 ---
 
 # Notes
@@ -37,7 +37,7 @@ One layout everywhere, so any project can be recognised and fixed up at a glance
 ```
 
 - Root notes use descriptive `kebab-case` names (`some-investigation.md`). `HANDOFF.md`, `PROGRESS.md`, `BACKLOG.md`, and `ARCHIVE.md` are standing documents; do not create them for a one-off note, and do not create `HANDOFF.md`/`PROGRESS.md` equivalents under other names.
-- Plans live in `.plans/` and are named `{id}-{feature}.md`: a ticket keeps its identifier (`DEVOPS-123-add-retry-logic.md`); with no ticket but a known kind, the kind is the id (`CHORE-tidy-config.md`, `FIX-null-user-crash.md`); with neither, use the plain feature slug. Never invent a ticket number. The feature slug is lowercase `kebab-case` with no `-plan` suffix — the folder says it is a plan. A plan is the temporary route to an outcome: slices and a progress checklist, finished and then archived. Plans may be derived from a spec and should link to it instead of restating it.
+- Plans live in `.plans/` and are named `{id}-{feature}.md`: a ticket keeps its identifier (`DEVOPS-123-add-retry-logic.md`); with no ticket but a known kind, the kind is the id (`FEAT`, `FIX` for a `Bug`, `CHORE`, or `SPIKE`), as in `CHORE-tidy-config.md` or `FIX-null-user-crash.md`; with neither, use the plain feature slug. Never invent a ticket number. The feature slug is lowercase `kebab-case` with no `-plan` suffix — the folder says it is a plan. A plan is the temporary route to an outcome: slices and a progress checklist, finished and then archived. Plans may be derived from a spec and should link to it instead of restating it.
 - Specs live in `.specs/` and are named `{id}-{topic}.md` when tied to a ticket (`DEVOPS-123-database-schema.md`), otherwise by plain topic (`architecture.md`, `cpu.md`); keep a `spec-01-…` numbering only for an ordered series. A spec is the enduring description of what something is and how it should work — behaviour, architecture, contracts, constraints — read during later work and edited as the system evolves. It does not complete; it is archived (to `.archive/.specs/`) only when superseded or replaced. The test: reopened to remember how something is supposed to work means spec; reopened to finish steps means plan.
 - Archived files keep their original relative path under `.archive/` (a plan stays under `.archive/.plans/`, a spec under `.archive/.specs/`) and gain a `YYYY-MM-DD-` prefix for the archive date, so re-archiving the same name later cannot collide. If the prefixed name already exists, add `-2`, `-3`, and so on before `.md` (`2026-12-13-cpu-2.md`).
 
@@ -74,7 +74,26 @@ Use `_notes/` in place of `.notes/` for a legacy folder that must stay tracked u
 
 ## Backlog
 
-When a backlog tool is available, use it rather than writing `BACKLOG.md` by hand. If the project has a notes folder, the backlog lives in `BACKLOG.md` at its root and the tool merges in any items from its default location; if there is no notes folder, the tool keeps its default location and creates no folder. A one-line follow-up for later is a backlog item, not a new note file. The format is one item per line: `- YYYY-MM-DD text`. `BACKLOG.md` has no archive: removing an item just removes its line, and nothing is added to `ARCHIVE.md`.
+`BACKLOG.md` at the notes root lists problems, ideas, and follow-ups outside the current task. A one-line follow-up for later is a backlog item, not a new note file. Adding, changing, or removing an item is a write, so resolve the folder per Find the folder first; start a new file with a `# Backlog` heading.
+
+Add, change, or remove items only after the user agrees. Use another project's backlog only when the user asks for it.
+
+One item per line, saying what and where: `- YYYY-MM-DD Type: text`
+
+| Type    | Use it for                                                            |
+| ------- | --------------------------------------------------------------------- |
+| `Bug`   | Something is broken or wrong                                          |
+| `Feat`  | New behaviour, or a missing piece of it                               |
+| `Chore` | Upkeep with no behaviour change: dependencies, refactors, tests, docs |
+| `Spike` | Something to investigate before deciding what to do                   |
+| `Idea`  | Might be worth doing one day; not yet decided                         |
+
+- Every item has one of these types. Ask when it is unclear which fits.
+- When an item has a plan, end its line with the plan's path, relative to the notes folder: `- 2026-12-13 Feat: system commands — .plans/FEAT-system-commands.md`. The type stays the same.
+- Check for an existing item on the same thing before adding.
+- Items carry no numbers in the file. Number them in file order when listing them, so the user can refer to one.
+- Keep an item's date when rewording it.
+- `BACKLOG.md` has no archive: removing an item just removes its line, and nothing is added to `ARCHIVE.md`.
 
 ## Archive
 

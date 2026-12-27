@@ -5,6 +5,7 @@
 if OS.mac?
   cask "font-ubuntu-mono-nerd-font"
   cask "ghostty"
+  cask "gloomco/tap/dimwatch", trusted: true
   cask "gloomco/tap/hauntling", trusted: true
   cask "openlogi"
   cask "orbstack"

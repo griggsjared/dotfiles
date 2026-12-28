@@ -2,4 +2,19 @@ gui:
   theme:
     authorColors:
       "Jared Griggs": "magenta"
+      "griggsjared": "magenta"
       "*": "yellow"
+git:
+  diffRenderers:
+    - command: >-
+        delta --dark --paging=never --syntax-theme=none
+        --keep-plus-minus-markers --line-numbers
+        --minus-style='"#9c5652" "#2d2222"' --minus-emph-style='"#9c5652" "#382727"'
+        --plus-style='"#5b9347" "#232b20"' --plus-emph-style='"#5b9347" "#293524"'
+        --zero-style='"#a56f47" "#2e2620"'
+        --line-numbers-left-format='{nm:^5}' --line-numbers-right-format='{np:^6}'
+        --line-numbers-minus-style='"#9c5652" "#382727"'
+        --line-numbers-plus-style='"#5b9347" "#293524"'
+        --line-numbers-zero-style='"#a56f47" "#3a2d24"'
+        --file-style='"#4a8cbd" "#1e252a"' --file-decoration-style=none
+        --hunk-header-style='"#fcfcfa"' --hunk-header-decoration-style='"#949492" box'

@@ -1,6 +1,6 @@
 -- Coding agents in multiplexer panes next to Neovim. The multiplexer already
 -- tracks the panes and what runs in them, so nothing here keeps its own list.
--- Pickers and sends cover agents in Neovim's session, never other
+-- Pickers and sends cover agents in Neovim's multiplexer session, never other
 -- sessions.
 --
 -- Each backend provides:
@@ -9,11 +9,13 @@
 --                      tab names the agent's tab, such as "2" or "2 build"
 --                      here is true for agents in Neovim's tab; side is "left"
 --                      or "right" for those in the column on that side of Neovim
---   start(tool, cwd, stack)  open tool to the right of Neovim, or, when stack
---                      lists one column's agents top to bottom, under the last one
---                      with the stack's heights evened out
+--   start(command, cwd, stack)  run command (a tool and its arguments) right of
+--                      Neovim, or under the last of stack, one column's agents
+--                      top to bottom, evening out their heights
 --   send(id, text)     type text into the agent's prompt without submitting
 --   focus(agent)       show the agent's tab and move focus to its pane
+
+local past_sessions = require("config.agents.sessions")
 
 local TOOLS = { "pi", "claude", "codex", "cursor-agent" }
 -- NVIM_AGENT_CLIS="pi,claude" limits which tools the picker offers to start.
@@ -174,9 +176,10 @@ function rex.list()
 	return here_first(found)
 end
 
-function rex.start(tool, cwd, stack)
+function rex.start(command, cwd, stack)
+	local tool = command[1]
 	local below = stack[#stack]
-	local created = run_json({
+	local created = run_json(vim.list_extend({
 		"rex",
 		"split",
 		"-b",
@@ -189,8 +192,7 @@ function rex.start(tool, cwd, stack)
 		cwd,
 		"--json",
 		"--",
-		tool,
-	})
+	}, command))
 	local block = created and created.block_ids and created.block_ids[1]
 	local me = run_json({ "rex", "block", "inspect", vim.env.REX_BLOCK, "--json" })
 	if not (block and me) then
@@ -331,7 +333,7 @@ function tmux.list()
 	return here_first(found)
 end
 
-function tmux.start(tool, cwd, stack)
+function tmux.start(command, cwd, stack)
 	local below = stack[#stack]
 	local pane = run({
 		"tmux",
@@ -347,10 +349,10 @@ function tmux.start(tool, cwd, stack)
 		"-P",
 		"-F",
 		"#{pane_id}",
-		tool,
+		table.concat(vim.tbl_map(vim.fn.shellescape, command), " "),
 	})
 	if pane then
-		run({ "tmux", "set-option", "-p", "-t", vim.trim(pane), "@agent", tool })
+		run({ "tmux", "set-option", "-p", "-t", vim.trim(pane), "@agent", command[1] })
 		if below then
 			run({ "tmux", "select-layout", "-E", "-t", vim.trim(pane) })
 		end
@@ -470,17 +472,36 @@ local function open_agent()
 			return
 		end
 		if item.tool then
-			mux.start(item.tool, vim.fn.getcwd(), stack)
+			mux.start({ item.tool }, vim.fn.getcwd(), stack)
 		else
 			mux.focus(item)
 		end
 	end
-	if #items == 1 then
-		open(items[1])
-		return
-	end
+	local keys = { ["<c-s>"] = { "past_sessions", mode = { "n", "i" } } }
 	vim.ui.select(items, {
 		prompt = "Agent:",
+		snacks = {
+			on_change = function(picker, item)
+				picker.title = item and past_sessions.supports(item.tool) and "Agent (^s: past sessions)"
+					or "Agent"
+				picker:update_titles()
+			end,
+			actions = {
+				past_sessions = function(picker, item)
+					if not (item and past_sessions.supports(item.tool)) then
+						return
+					end
+					picker:close()
+					-- Closing leaves insert mode, which would reach the new picker's input.
+					vim.schedule(function()
+						past_sessions.pick(item.tool, function(command, cwd)
+							mux.start(command, cwd, stack)
+						end)
+					end)
+				end,
+			},
+			win = { input = { keys = keys }, list = { keys = keys } },
+		},
 		format_item = function(item)
 			return item.tool or format_agent(item)
 		end,

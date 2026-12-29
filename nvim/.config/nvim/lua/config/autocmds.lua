@@ -17,6 +17,8 @@ vim.api.nvim_create_autocmd("TextYankPost", {
 	desc = "Highlight yanked text",
 })
 
+vim.filetype.add({ extension = { blood = "blood" } })
+
 -- Treat .env and .env.* files as shell-style env files
 vim.filetype.add({
 	filename = { [".env"] = "sh" },

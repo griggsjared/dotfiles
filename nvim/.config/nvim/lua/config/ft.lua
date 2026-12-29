@@ -14,6 +14,12 @@ local registry = {
 		lsp = { "html", "intelephense" },
 		commentstring = "{{--%s--}}",
 	},
+	blood = {
+		parsers = { "blood" },
+		lsp = { "blood" },
+		commentstring = "// %s",
+		bo = { tabstop = 4, shiftwidth = 4, expandtab = true },
+	},
 	c = { parsers = { "c" }, lsp = { "clangd" } },
 	cpp = { parsers = { "cpp" }, lsp = { "clangd" } },
 	css = { parsers = { "css" }, lsp = { "cssls", "tailwindcss" } },

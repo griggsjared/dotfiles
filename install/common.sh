@@ -149,6 +149,16 @@ install_composer_globals() {
 	composer global update --no-dev --optimize-autoloader
 }
 
+install_blood() {
+	step "Blood"
+	# zsh/.zsh/env.zsh already puts ~/.blood/bin on PATH.
+	if [ -x "$HOME/.blood/bin/blood" ]; then
+		"$HOME/.blood/bin/blood" update || echo "  ! failed to update Blood"
+	else
+		run_installer sh https://blood-lang.org/install.sh || echo "  ! failed to install Blood"
+	fi
+}
+
 install_agents() {
 	step "Claude Code and Pi-Bolt"
 	if have claude; then
@@ -269,6 +279,18 @@ check_drift() {
 		done
 	else
 		echo "  ! go not on PATH"
+	fi
+
+	step "Blood"
+	if [ -x "$HOME/.blood/bin/blood" ]; then
+		"$HOME/.blood/bin/blood" update --check
+		case $? in
+		0) ;;
+		1) echo "  update available: run ./install.sh" ;;
+		*) echo "  ! could not check for Blood updates" ;;
+		esac
+	else
+		echo "  ! blood missing: ~/.blood/bin/blood not found"
 	fi
 
 	step "Files in ~/.local/bin not linked from the dotfiles"

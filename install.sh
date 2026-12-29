@@ -91,7 +91,7 @@ echo
 echo "This will:"
 platform_plan
 echo "  - install or update Homebrew and everything in the Brewfile"
-echo "  - install Go tools, Rust, Node with npm globals, and Composer globals"
+echo "  - install Go tools, Rust, Node with npm globals, Composer globals, and Blood"
 echo "  - install or update Claude Code and Pi-Bolt"
 echo "  - link configs with stow: $(stow_list | tr '\n' ' ')"
 if [ "$YES" = 0 ]; then
@@ -117,6 +117,7 @@ install_go_tools
 install_rust
 install_node
 install_composer_globals
+install_blood
 install_agents
 platform_finish
 sudo -k || exit 1

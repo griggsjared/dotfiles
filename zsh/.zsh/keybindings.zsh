@@ -9,12 +9,12 @@ bindkey '\eOB' down-line-or-history
 # Enable magic space for autocomplete
 bindkey ' ' magic-space  
 
-# Open buffer in editor with Ctrl+E
+# Open buffer in editor with Ctrl+G
 autoload -Uz edit-command-line
 zle -N edit-command-line
 bindkey '^G' edit-command-line
 
-# Open tm with Ctrl+P
+# Open tm with Ctrl+O
 _run_tm() {
   tm
 }
